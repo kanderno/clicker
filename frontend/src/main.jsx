@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import WebApp from '@twa-dev/sdk';
 import App from './App.jsx';
 import './index.css';
+import './pelmen.css';
 
 WebApp.ready();
 WebApp.expand();

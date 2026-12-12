@@ -1,0 +1,358 @@
+/* ============ ПЕЛЬМЕННЫЙ ЦЕХ · тёмная тема «чугунная сковорода» ============
+   Подключается после index.css и переопределяет тёмную тему.
+   Светлая тема (data-theme="light") остаётся прежней. */
+:root:not([data-theme="light"]) {
+  --bg: #170f0a;
+  --bg-deep: #0e0805;
+  --surface: #26180f;
+  --surface-2: #1d130c;
+  --surface-3: #2c1d13;
+  --line: #43301f;
+  --line-soft: rgba(245, 184, 61, .16);
+  --line-faint: rgba(67, 48, 31, .7);
+  --ink: #fbf1df;
+  --ink-soft: #ecdcc0;
+  --muted: #b8a185;
+  --muted-2: #8d7862;
+
+  --gold: #f5b83d;
+  --gold-light: #ffd987;
+  --gold-deep: #8a5410;
+  --gold-dark: #241407;
+  --gold-ink: var(--gold-light);
+
+  --green: #9ccf6e;
+  --red: #ff7d68;
+  --shadow-hard: rgba(5, 2, 0, .6);
+  --dough: #f3dcae;
+}
+
+/* ---------- оболочка ---------- */
+:root:not([data-theme="light"]) .app-shell {
+  background:
+    radial-gradient(90% 46% at 50% 30%, rgba(245, 170, 61, .16), transparent 70%),
+    linear-gradient(180deg, #1d130c 0%, var(--bg) 50%, #0f0906 100%);
+}
+:root:not([data-theme="light"]) .app-shell::before,
+:root:not([data-theme="light"]) .app-shell::after { display: none; }
+@media (min-width: 561px) {
+  :root:not([data-theme="light"]) .app-shell {
+    border-color: #3a2819;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, .7), 0 0 80px rgba(245, 170, 61, .08);
+  }
+}
+
+/* ---------- шапка ---------- */
+.pm-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.pm-player { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pm-player .player-avatar { width: 42px; height: 42px; border-radius: 14px; }
+.pm-player-text { min-width: 0; }
+.pm-player-name {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pm-rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 184, 61, .14);
+  color: var(--gold-light);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.pm-rank svg { width: 12px; height: 12px; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
+:root:not([data-theme="light"]) .player-avatar,
+:root:not([data-theme="light"]) .avatar-fallback {
+  border-color: var(--line);
+  background: linear-gradient(160deg, #3a2617, #24170f);
+  color: var(--gold-light);
+  box-shadow: 0 2px 0 #0a0503;
+}
+:root:not([data-theme="light"]) .theme-toggle {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--gold-light);
+}
+
+/* ---------- чипы статов (как в хамстере: три плашки сверху) ---------- */
+.pm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pm-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(170deg, var(--surface-3), var(--surface-2));
+  text-align: center;
+}
+.pm-stat small { color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.2; }
+.pm-stat b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold-light);
+  font-family: Unbounded, Manrope, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pm-stat b.is-red { color: var(--red); }
+.pm-stat .pm-stat-coin { width: 15px; height: 15px; }
+
+/* ---------- баланс ---------- */
+.pm-balance { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 4px; }
+.pm-balance .balance-value {
+  justify-content: center;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(34px, 10vw, 44px);
+  text-shadow: 0 2px 24px rgba(245, 170, 61, .25);
+}
+.pm-balance .balance-coin { width: 36px; height: 36px; }
+.pm-balance .sync-status { justify-content: center; font-size: 11px; }
+.pm-balance .perks { justify-content: center; }
+
+/* ---------- сцена пельменя ---------- */
+.pm-stage {
+  position: relative;
+  display: grid;
+  width: min(80vw, 320px);
+  height: min(80vw, 320px);
+  align-self: center;
+  place-items: center;
+}
+.pm-plate {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 46%, #3a281a 0 52%, #2a1c12 53% 62%, #1f150d 63% 100%);
+  box-shadow:
+    inset 0 6px 18px rgba(0, 0, 0, .55),
+    inset 0 -3px 0 rgba(255, 220, 170, .06),
+    0 18px 40px rgba(0, 0, 0, .55);
+}
+.pm-plate::after {
+  position: absolute;
+  inset: 8%;
+  content: "";
+  border: 1.5px dashed rgba(243, 220, 174, .1);
+  border-radius: 50%;
+}
+.pm-glow {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(245, 170, 61, calc(.18 + var(--heat, 0) * .4)), transparent 70%);
+  filter: blur(14px);
+  transition: background .25s ease;
+}
+.pm-tap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 82%;
+  height: 82%;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pm-tap-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle at 50% 52%, #000 52%, transparent 70%);
+  mask-image: radial-gradient(circle at 50% 52%, #000 52%, transparent 70%);
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, .5));
+  transform-origin: 50% 70%;
+}
+.pm-tap.is-squish .pm-tap-img { animation: pm-squish .2s cubic-bezier(.3, 1.6, .5, 1); }
+.pm-tap .coin-art { width: 92%; height: 92%; }
+.pm-tap.is-squish .coin-art { animation: pm-squish .2s cubic-bezier(.3, 1.6, .5, 1); }
+
+@keyframes pm-squish {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, .88); }
+  70% { transform: scale(.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+
+/* пар над тарелкой: сильнее, когда «кипит» */
+.pm-steam {
+  position: absolute;
+  top: 4%;
+  width: 14px;
+  height: 46px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(251, 241, 223, .32), transparent);
+  filter: blur(5px);
+  opacity: calc(.25 + var(--heat, 0) * .75);
+  animation: pm-steam 2.6s ease-in-out infinite;
+}
+.pm-steam:nth-of-type(1) { left: 38%; animation-delay: 0s; }
+.pm-steam:nth-of-type(2) { left: 50%; animation-delay: .9s; }
+.pm-steam:nth-of-type(3) { left: 61%; animation-delay: 1.7s; }
+@keyframes pm-steam {
+  0% { transform: translateY(18px) scaleX(1); opacity: 0; }
+  30% { opacity: calc(.25 + var(--heat, 0) * .75); }
+  100% { transform: translateY(-40px) scaleX(1.8); opacity: 0; }
+}
+
+.pm-floater {
+  z-index: 3;
+  color: var(--dough);
+  font-family: Unbounded, Manrope, sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  text-shadow: 0 0 14px rgba(245, 170, 61, .8), 0 2px 0 rgba(0, 0, 0, .55);
+}
+.pm-floater.is-hot { color: var(--gold-light); font-size: 26px; }
+
+/* ---------- шкала «Жар плиты» ---------- */
+.pm-heat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(170deg, var(--surface-3), var(--surface-2));
+}
+.pm-heat-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255, 125, 104, .14);
+  color: var(--red);
+}
+.pm-heat-icon svg { width: 18px; height: 18px; }
+.pm-heat.is-boiling .pm-heat-icon { background: var(--gold); color: var(--gold-dark); animation: pm-wobble .5s ease-in-out infinite alternate; }
+.pm-heat-body { min-width: 0; }
+.pm-heat-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; }
+.pm-heat-top span:last-child { color: var(--muted); font-weight: 700; }
+.pm-heat-track {
+  height: 8px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #120a06;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6);
+}
+.pm-heat-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c2562f, var(--gold) 70%, var(--gold-light));
+  transition: width .15s linear;
+}
+.pm-combo {
+  min-width: 46px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--gold-light);
+  font-family: Unbounded, Manrope, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+@keyframes pm-wobble { to { transform: rotate(-8deg) scale(1.06); } }
+
+/* ---------- кнопка прокачки ---------- */
+:root:not([data-theme="light"]) .upgrade-tap {
+  background: linear-gradient(170deg, #ffd987, var(--gold) 55%, #dd9220);
+  color: var(--gold-dark);
+  box-shadow: 0 4px 0 #7a4710, 0 12px 26px rgba(245, 170, 61, .18);
+}
+:root:not([data-theme="light"]) .upgrade-tap:active { box-shadow: 0 2px 0 #7a4710; }
+.upgrade-tap-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(36, 20, 7, .14);
+}
+.upgrade-tap-icon svg { width: 20px; height: 20px; }
+.upgrade-tap-text { flex: 1; min-width: 0; }
+
+/* ---------- карточки ниже ---------- */
+:root:not([data-theme="light"]) .streak,
+:root:not([data-theme="light"]) .lb-block,
+:root:not([data-theme="light"]) .lb-steals {
+  border-color: var(--line);
+  background: linear-gradient(170deg, var(--surface-3) 0%, var(--surface-2) 100%);
+}
+:root:not([data-theme="light"]) .streak-claim,
+:root:not([data-theme="light"]) .sub-tab.is-active,
+:root:not([data-theme="light"]) .app-nav-item.is-active .nav-icon {
+  background: linear-gradient(170deg, #ffd987, var(--gold) 55%, #dd9220);
+  color: var(--gold-dark);
+  box-shadow: 0 2px 0 #7a4710;
+}
+
+/* ---------- нижнее меню ---------- */
+:root:not([data-theme="light"]) .app-nav {
+  border-top-color: #33231a;
+  background: linear-gradient(180deg, #1c120c, #120b07);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, .5);
+}
+:root:not([data-theme="light"]) .app-nav-item { color: var(--muted-2); }
+:root:not([data-theme="light"]) .nav-icon { color: var(--muted); }
+:root:not([data-theme="light"]) .app-nav-item.is-active { color: var(--gold-light); }
+
+/* ---------- старые tailwind-утилиты под новую палитру ---------- */
+:root:not([data-theme="light"]) .text-slate-300 { color: var(--ink-soft) !important; }
+:root:not([data-theme="light"]) .text-slate-600 { color: var(--muted-2) !important; }
+:root:not([data-theme="light"]) .text-slate-950,
+:root:not([data-theme="light"]) .text-slate-900,
+:root:not([data-theme="light"]) .text-slate-800 { color: var(--gold-dark) !important; }
+:root:not([data-theme="light"]) .bg-slate-950,
+:root:not([data-theme="light"]) .bg-slate-900,
+:root:not([data-theme="light"]) .bg-slate-900\/70,
+:root:not([data-theme="light"]) .bg-slate-900\/60 { background-color: var(--surface-2) !important; }
+:root:not([data-theme="light"]) .bg-slate-700,
+:root:not([data-theme="light"]) .bg-slate-700\/60 { background-color: #3a2718 !important; }
+:root:not([data-theme="light"]) .bg-slate-600,
+:root:not([data-theme="light"]) .bg-slate-600\/40 { background-color: #4a3321 !important; }
+:root:not([data-theme="light"]) .bg-slate-500 { background-color: #5a412c !important; }
+:root:not([data-theme="light"]) .bg-yellow-400,
+:root:not([data-theme="light"]) .bg-yellow-300 {
+  background: linear-gradient(170deg, #ffd987, var(--gold) 55%, #dd9220) !important;
+  color: var(--gold-dark) !important;
+  box-shadow: 0 3px 0 #7a4710;
+}
+:root:not([data-theme="light"]) [class~="active:bg-slate-700"]:active { background-color: #4a3321 !important; }
+:root:not([data-theme="light"]) .ring-slate-700,
+:root:not([data-theme="light"]) .ring-slate-700\/60 { --tw-ring-color: var(--line) !important; }
+:root:not([data-theme="light"]) input,
+:root:not([data-theme="light"]) textarea {
+  background-color: #140c07 !important;
+  border-color: var(--line) !important;
+}
+
+@media (max-height: 720px) {
+  .pm-stage { width: min(64vw, 250px); height: min(64vw, 250px); }
+}

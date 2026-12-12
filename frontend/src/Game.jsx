@@ -8,11 +8,17 @@ import Leaderboard, { MaskIcon } from './Leaderboard.jsx';
 import Streak, { rewardParts } from './Streak.jsx';
 import Friends from './Friends.jsx';
 import Sheet from './Sheet.jsx';
+import pelmenImg from './media/pelmen-hero.png';
 
 const FLUSH_MS = 7000;      // раз в 7 секунд отправляем накопленные тапы
 const MAX_CPS = 12;         // на клиенте чуть ниже серверного лимита (15), чтобы не терять тапы
 const MIN_GAP = 1000 / MAX_CPS;
 const MAX_FLOATERS = 12;
+// «Жар плиты»: чисто визуальная шкала комбо. На начисление монет не влияет — его считает сервер.
+const HEAT_PER_TAP = 7;
+const HEAT_DECAY = 5;
+const HEAT_TICK_MS = 160;
+const COMBO_RESET_MS = 900;
 
 const fmt = (n) => Number(n).toLocaleString('ru-RU');
 // Время окончания буста/VIP: сегодня — только часы, иначе с датой.
@@ -50,7 +56,10 @@ function haptic(kind) {
 // balance: подтверждённый сервером баланс (хранится в App). pending: тапы, ещё не отправленные.
 // Показываем balance + pending × сила удара только для отклика интерфейса; истина всегда на сервере.
 const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift, theme, onToggleTheme }, ref) {
-  const { logoUrl } = useContext(AssetsContext);
+  const { coinUrl } = useContext(AssetsContext);
+  const [heat, setHeat] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [squish, setSquish] = useState(0);
   const [pending, setPending] = useState(0);
   const [syncError, setSyncError] = useState(null); // код ошибки или null
   const [floaters, setFloaters] = useState([]);
@@ -66,6 +75,7 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
   const floaterId = useRef(0);
   const areaRef = useRef(null);
   const toastTimer = useRef(null);
+  const comboTimer = useRef(null);
   const power = state?.tap.power ?? 1;
 
   const showToast = useCallback((ok, text) => {
@@ -131,6 +141,13 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
     return () => clearTimeout(t);
   }, [state, loadState]);
 
+  useEffect(() => {
+    if (heat <= 0) return undefined;
+    const t = setTimeout(() => setHeat((h) => Math.max(0, h - HEAT_DECAY)), HEAT_TICK_MS);
+    return () => clearTimeout(t);
+  }, [heat]);
+  useEffect(() => () => clearTimeout(comboTimer.current), []);
+
   const onTap = (e) => {
     const now = performance.now();
     if (now - lastTapAt.current < MIN_GAP) return;
@@ -139,10 +156,15 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
     pendingRef.current += 1;
     setPending(pendingRef.current);
     haptic('light');
+    setHeat((h) => Math.min(100, h + HEAT_PER_TAP));
+    setCombo((c) => c + 1);
+    setSquish((n) => n + 1);
+    clearTimeout(comboTimer.current);
+    comboTimer.current = setTimeout(() => setCombo(0), COMBO_RESET_MS);
 
     const rect = areaRef.current.getBoundingClientRect();
     const id = ++floaterId.current;
-    const item = { id, x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const item = { id, x: e.clientX - rect.left, y: e.clientY - rect.top, hot: heat >= 100 };
     setFloaters((f) => [...f.slice(-(MAX_FLOATERS - 1)), item]);
     setTimeout(() => setFloaters((f) => f.filter((i) => i.id !== id)), 700);
   };
@@ -191,14 +213,17 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
 
   return (
     <div className="game-screen">
-      <header className="game-header">
-        <div className="brand-lockup">
-          {logoUrl
-            ? <img src={assetUrl(logoUrl)} alt="" className="app-mark-img" />
-            : <span className="app-mark" aria-hidden="true">PM</span>}
-          <span>
-            <span className="brand-title">PELMEN MARKET</span>
-            <span className="brand-caption">ПЕЛЬМЕННЫЙ ЦЕХ</span>
+      <header className="pm-header">
+        <div className="pm-player">
+          <Avatar user={user} className="player-avatar" />
+          <span className="pm-player-text">
+            <span className="pm-player-name">{displayName(user)}</span>
+            <span className="pm-rank">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7Z" />
+              </svg>
+              Лепщик · ур. {tap?.level ?? 1}
+            </span>
           </span>
         </div>
         <span className="header-actions">
@@ -215,15 +240,16 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
               </svg>
             )}
           </button>
-          <Avatar user={user} className="player-avatar" />
         </span>
       </header>
 
-      <section className="balance-card" aria-label="Текущий баланс">
-        <div className="balance-topline">
-          <p className="balance-label">ТВОЙ БАЛАНС</p>
-          <span className="balance-tag"><span /> В ИГРЕ</span>
-        </div>
+      <section className="pm-stats" aria-label="Показатели">
+        <span className="pm-stat"><small>Прибыль за тап</small><b><Coin className="pm-stat-coin" />+{fmt(power)}</b></span>
+        <span className="pm-stat"><small>Заряды кражи</small><b className={state?.steals.charges ? 'is-red' : ''}>{state?.steals.charges ?? 0}</b></span>
+        <span className="pm-stat"><small>Бонус-спины</small><b>{state?.bonusSpins ?? 0}</b></span>
+      </section>
+
+      <section className="pm-balance" aria-label="Текущий баланс">
         <p className="balance-value">
           <Coin className="balance-coin" />
           <span className="tabular-nums">{fmt(shown)}</span>
@@ -233,49 +259,74 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
           {syncError
             ? `Не сохранилось (${syncError}), повторим…`
             : pending > 0
-              ? 'Синхронизируем баланс…'
-              : 'Все монеты сохранены'}
+              ? 'Варим пельмени…'
+              : 'Все пелькоины в кастрюле'}
         </p>
-        <div className="balance-stats">
-          <span><small>За тап</small><b>+{fmt(power)}</b></span>
-          <span><small>Кражи</small><b className={state?.steals.charges ? 'is-red' : ''}>{state?.steals.charges ?? 0}</b></span>
-          <span><small>Бонус-спины</small><b>{state?.bonusSpins ?? 0}</b></span>
-        </div>
         {(state?.boost.until || state?.vip.until) && (
           <div className="perks">
             {state.boost.until && (
-              <span className="perk perk-boost">⚡ Буст x{state.boost.mult} до {fmtTime(state.boost.until)}</span>
+              <span className="perk perk-boost">Буст x{state.boost.mult} до {fmtTime(state.boost.until)}</span>
             )}
             {state.vip.until && (
-              <span className="perk perk-vip">👑 VIP до {fmtTime(state.vip.until)} · колесо −{state.vip.wheelDiscount}%</span>
+              <span className="perk perk-vip">VIP до {fmtTime(state.vip.until)} · колесо −{state.vip.wheelDiscount}%</span>
             )}
           </div>
         )}
       </section>
 
-      <div ref={areaRef} className="coin-stage">
-        <span className="coin-halo" aria-hidden="true" />
+      <div ref={areaRef} className="pm-stage" style={{ '--heat': heat / 100 }}>
+        <span className="pm-plate" aria-hidden="true" />
+        <span className="pm-glow" aria-hidden="true" />
+        <span className="pm-steam" aria-hidden="true" />
+        <span className="pm-steam" aria-hidden="true" />
+        <span className="pm-steam" aria-hidden="true" />
         <button
+          key={squish % 2}
           type="button"
           onPointerDown={onTap}
-          className="coin-tap-button"
+          className={`pm-tap ${squish ? 'is-squish' : ''}`}
           style={{ touchAction: 'manipulation' }}
-          aria-label={`Нажать на пелькоин и заработать ${power} монет`}
+          aria-label={`Нажать на пельмень и заработать ${power} монет`}
         >
-          <Coin className="coin-art pointer-events-none" />
+          {coinUrl
+            ? <Coin className="coin-art pointer-events-none" />
+            : <img src={pelmenImg} alt="" className="pm-tap-img" draggable="false" />}
         </button>
         {floaters.map((f) => (
-          <span key={f.id} className="float-up tap-floater" style={{ left: f.x, top: f.y }}>
+          <span key={f.id} className={`float-up pm-floater ${f.hot ? 'is-hot' : ''}`} style={{ left: f.x, top: f.y }}>
             +{power}
           </span>
         ))}
       </div>
 
+      <section className={`pm-heat ${heat >= 100 ? 'is-boiling' : ''}`} aria-label="Жар плиты">
+        <span className="pm-heat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5.5 1-8.5Z" />
+          </svg>
+        </span>
+        <span className="pm-heat-body">
+          <span className="pm-heat-top">
+            <span>{heat >= 100 ? 'Кипит!' : 'Жар плиты'}</span>
+            <span>{Math.round(heat)}%</span>
+          </span>
+          <span className="pm-heat-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(heat)}>
+            <span className="pm-heat-fill" style={{ width: `${heat}%`, display: 'block' }} />
+          </span>
+        </span>
+        <span className="pm-combo" aria-label={`Комбо ${combo}`}>x{combo}</span>
+      </section>
+
       {tap && (
         <button type="button" className="upgrade-tap" onClick={doUpgrade}
           disabled={busy || tap.upgradeCost === null || shown < tap.upgradeCost}>
+          <span className="upgrade-tap-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 19V5M5 12l7-7 7 7" />
+            </svg>
+          </span>
           <span className="upgrade-tap-text">
-            <b>Прокачать удар</b>
+            <b>Прокачать скалку</b>
             <small>
               {tap.upgradeCost === null
                 ? `Уровень ${tap.level} — максимум`

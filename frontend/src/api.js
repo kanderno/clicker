@@ -7,7 +7,14 @@ const BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? '/api' : ''
 
 let token = null; // храним только в памяти; при каждом запуске заново авторизуемся
 
+// Демо-режим для превью дизайна вне Telegram: включается только явно (VITE_DEMO=1).
+const DEMO = import.meta.env.VITE_DEMO === '1';
+
 async function request(path, options = {}) {
+  if (DEMO) {
+    const { mockRequest } = await import('./demo.js');
+    return mockRequest(path, options);
+  }
   const res = await fetch(`${BASE}${path}`, {
     ...options,
     headers: {
@@ -28,7 +35,7 @@ async function request(path, options = {}) {
 
 export async function login() {
   const initData = WebApp.initData;
-  if (!initData) {
+  if (!initData && !DEMO) {
     const err = new Error('not_in_telegram');
     throw err;
   }
