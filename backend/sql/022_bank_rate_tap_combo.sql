@@ -28,7 +28,7 @@ create or replace function tap_combo_bonus(p_tps numeric) returns bigint languag
 
 -- Тип результата и аргументы меняются, поэтому функцию пересоздаём.
 drop function if exists apply_taps(bigint, int);
-create function apply_taps(p_user bigint, p_count int, p_active numeric default null)
+create or replace function apply_taps(p_user bigint, p_count int, p_active numeric default null)
 returns table (new_balance bigint, accepted int, bonus bigint)
 language plpgsql
 security definer
