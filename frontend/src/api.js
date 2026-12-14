@@ -47,8 +47,9 @@ export async function login() {
 export const getMe = () => request('/me').then((d) => d.user);
 
 // Отправка накопленных тапов. keepalive: запрос доживёт, даже если приложение закрывают.
-export const sendTaps = (count) =>
-  request('/tap', { method: 'POST', body: JSON.stringify({ count }), keepalive: true });
+// active: сколько секунд игрок тапал в этой пачке — по нему сервер считает темп для комбо.
+export const sendTaps = (count, active) =>
+  request('/tap', { method: 'POST', body: JSON.stringify({ count, active }), keepalive: true });
 
 // ---------- Банк ----------
 export const getBankState = () => request('/bank/state');

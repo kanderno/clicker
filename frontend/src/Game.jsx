@@ -14,7 +14,11 @@ const FLUSH_MS = 7000;      // раз в 7 секунд отправляем н�
 const MAX_CPS = 12;         // на клиенте чуть ниже серверного лимита (15), чтобы не терять тапы
 const MIN_GAP = 1000 / MAX_CPS;
 const MAX_FLOATERS = 12;
-// «Жар плиты»: чисто визуальная шкала комбо. На начисление монет не влияет — его считает сервер.
+// «Жар плиты»: шкала комбо. Бонус за быстрые тапы (+1/+2) считает сервер по темпу пачки,
+// здесь он только прикидывается для «+N» и баланса на экране.
+const COMBO_WINDOW_MS = 1000; // темп для подсказки — по тапам за последнюю секунду
+const MAX_GAP_S = 1;         // паузы длиннее секунды в «время тапания» не считаются
+const DEFAULT_COMBO = [{ tps: 5, bonus: 1 }, { tps: 8, bonus: 2 }];
 const HEAT_PER_TAP = 7;
 const HEAT_DECAY = 5;
 const HEAT_TICK_MS = 160;
@@ -56,9 +60,10 @@ function haptic(kind) {
 // balance: подтверждённый сервером баланс (хранится в App). pending: тапы, ещё не отправленные.
 // Показываем balance + pending × сила удара только для отклика интерфейса; истина всегда на сервере.
 const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift, theme, onToggleTheme }, ref) {
-  const { coinUrl } = useContext(AssetsContext);
+  const { coinUrl, combo: comboTiers = DEFAULT_COMBO } = useContext(AssetsContext);
   const [heat, setHeat] = useState(0);
   const [combo, setCombo] = useState(0);
+  const [comboBonus, setComboBonus] = useState(0); // текущий бонус комбо за тап (для подписи)
   const [squish, setSquish] = useState(0);
   const [pending, setPending] = useState(0);
   const [syncError, setSyncError] = useState(null); // код ошибки или null
@@ -70,6 +75,8 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
   const [lbKey, setLbKey] = useState(0);
 
   const pendingRef = useRef(0);
+  const tapsRef = useRef([]); // { t, bonus } неотправленных тапов: время и прикинутый бонус комбо
+  const [pendingBonus, setPendingBonus] = useState(0);
   const flushPromise = useRef(null);
   const lastTapAt = useRef(0);
   const floaterId = useRef(0);
@@ -89,11 +96,18 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
     if (flushPromise.current) return flushPromise.current;
     if (pendingRef.current === 0) return Promise.resolve();
     const count = pendingRef.current;
+    const batch = tapsRef.current.slice(0, count);
+    // Время тапания: сумма промежутков между тапами (паузы обрезаны), растянутая на все тапы пачки.
+    let gaps = 0;
+    for (let i = 1; i < batch.length; i++) gaps += Math.min((batch[i].t - batch[i - 1].t) / 1000, MAX_GAP_S);
+    const activeSec = batch.length > 1 && gaps > 0 ? Math.round((gaps * batch.length / (batch.length - 1)) * 1000) / 1000 : undefined;
     const p = (async () => {
       try {
-        const res = await sendTaps(count);
+        const res = await sendTaps(count, activeSec);
         pendingRef.current -= count; // тапы, сделанные во время запроса, остаются в очереди
+        tapsRef.current = tapsRef.current.slice(count);
         setPending(pendingRef.current);
+        setPendingBonus(tapsRef.current.reduce((s, x) => s + x.bonus, 0));
         onBalance(res.balance);
         setSyncError(null);
       } catch (err) {
@@ -153,18 +167,24 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
     if (now - lastTapAt.current < MIN_GAP) return;
     lastTapAt.current = now;
 
+    const recent = tapsRef.current.filter((x) => now - x.t < COMBO_WINDOW_MS).length + 1;
+    const tier = [...comboTiers].sort((a, b) => b.tps - a.tps).find((c) => recent >= c.tps);
+    const bonus = tier?.bonus ?? 0;
+    tapsRef.current.push({ t: now, bonus });
     pendingRef.current += 1;
     setPending(pendingRef.current);
+    if (bonus) setPendingBonus((b) => b + bonus);
+    setComboBonus(bonus);
     haptic('light');
     setHeat((h) => Math.min(100, h + HEAT_PER_TAP));
     setCombo((c) => c + 1);
     setSquish((n) => n + 1);
     clearTimeout(comboTimer.current);
-    comboTimer.current = setTimeout(() => setCombo(0), COMBO_RESET_MS);
+    comboTimer.current = setTimeout(() => { setCombo(0); setComboBonus(0); }, COMBO_RESET_MS);
 
     const rect = areaRef.current.getBoundingClientRect();
     const id = ++floaterId.current;
-    const item = { id, x: e.clientX - rect.left, y: e.clientY - rect.top, hot: heat >= 100 };
+    const item = { id, x: e.clientX - rect.left, y: e.clientY - rect.top, hot: heat >= 100 || bonus > 0, value: power + bonus };
     setFloaters((f) => [...f.slice(-(MAX_FLOATERS - 1)), item]);
     setTimeout(() => setFloaters((f) => f.filter((i) => i.id !== id)), 700);
   };
@@ -209,7 +229,7 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
   };
 
   const tap = state?.tap;
-  const shown = balance + pending * power;
+  const shown = balance + pending * power + pendingBonus;
 
   return (
     <div className="game-screen">
@@ -294,7 +314,7 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
         </button>
         {floaters.map((f) => (
           <span key={f.id} className={`float-up pm-floater ${f.hot ? 'is-hot' : ''}`} style={{ left: f.x, top: f.y }}>
-            +{power}
+            +{f.value}
           </span>
         ))}
       </div>
@@ -307,7 +327,7 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
         </span>
         <span className="pm-heat-body">
           <span className="pm-heat-top">
-            <span>{heat >= 100 ? 'Кипит!' : 'Жар плиты'}</span>
+            <span>{heat >= 100 ? 'Кипит!' : 'Жар плиты'}{comboBonus > 0 && <b className="pm-combo-bonus"> · +{comboBonus} за тап</b>}</span>
             <span>{Math.round(heat)}%</span>
           </span>
           <span className="pm-heat-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(heat)}>

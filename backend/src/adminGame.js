@@ -21,6 +21,12 @@ export const SETTINGS = {
   location_income_growth: { def: 1.4, min: 1, max: 10 },
   referral_bonus: { def: 5000, min: 0, max: 1e12, int: true },
   referral_welcome_bonus: { def: 2500, min: 0, max: 1e12, int: true },
+  bank_rate_pct: { def: 0.2, min: 0, max: 5 },
+  bank_max_hours: { def: 168, min: 1, max: 720, int: true },
+  tap_combo_tps1: { def: 5, min: 1, max: 15 },
+  tap_combo_bonus1: { def: 1, min: 0, max: 1000, int: true },
+  tap_combo_tps2: { def: 8, min: 1, max: 15 },
+  tap_combo_bonus2: { def: 2, min: 0, max: 1000, int: true },
   eco_reward: { def: 1000, min: 0, max: 1e12, int: true },
   eco_daily_limit: { def: 5, min: 1, max: 100, int: true },
 };

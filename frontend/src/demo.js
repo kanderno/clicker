@@ -62,10 +62,13 @@ export async function mockRequest(path, options = {}) {
       return { token: 'demo', user: { id: 1, firstName: 'Пельменщик', username: 'demo', balance: s.balance }, isAdmin: false };
     case '/config':
       return { logoUrl: null, coinUrl: null, navIcons: {} };
-    case '/tap':
-      s.balance += body.count * power();
+    case '/tap': {
+      // как на сервере: темп пачки >= 8/сек — +2 за тап, >= 5/сек — +1
+      const tps = body.active ? body.count / Math.max(body.active, body.count / 15) : 0;
+      s.balance += body.count * (power() + (tps >= 8 ? 2 : tps >= 5 ? 1 : 0));
       s.peak = Math.max(s.peak, s.balance);
       return { balance: s.balance };
+    }
     case '/game/state':
       return {
         balance: s.balance,

@@ -252,6 +252,7 @@
 .pm-heat-body { min-width: 0; }
 .pm-heat-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; }
 .pm-heat-top span:last-child { color: var(--muted); font-weight: 700; }
+.pm-combo-bonus { color: var(--gold); font-weight: 900; }
 .pm-heat-track {
   height: 8px;
   margin-top: 6px;

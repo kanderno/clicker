@@ -183,21 +183,25 @@ app.post(
       body: {
         type: 'object',
         required: ['count'],
-        properties: { count: { type: 'integer', minimum: 1, maximum: 1000000 } },
+        properties: {
+          count: { type: 'integer', minimum: 1, maximum: 1000000 },
+          active: { type: 'number', minimum: 0, maximum: 3600 }, // сколько секунд игрок тапал (для комбо)
+        },
       },
     },
   },
   async (req, reply) => {
-    // Лимит 15 кликов/сек считается внутри SQL-функции apply_taps (атомарно).
+    // Лимит 15 кликов/сек и бонус комбо за темп считаются внутри SQL-функции apply_taps (атомарно).
     const { data, error } = await supabase.rpc('apply_taps', {
       p_user: req.user.uid,
       p_count: req.body.count,
+      p_active: req.body.active ?? null,
     });
     if (error || !data?.length) {
       req.log.error(error, 'apply_taps failed');
       return reply.code(500).send({ error: 'db_error' });
     }
-    return { balance: data[0].new_balance, accepted: data[0].accepted };
+    return { balance: data[0].new_balance, accepted: data[0].accepted, bonus: Number(data[0].bonus ?? 0) };
   },
 );
 
@@ -1785,15 +1789,22 @@ app.post(
 );
 
 // Оформление для всех игроков: свой логотип и монета (если админ загрузил).
+const COMBO_KEYS = ['tap_combo_tps1', 'tap_combo_bonus1', 'tap_combo_tps2', 'tap_combo_bonus2'];
 app.get('/config', { preHandler: app.authenticate }, async (req, reply) => {
   const { data, error } = await supabase.from('settings').select('key, value')
-    .in('key', ['logo_url', 'coin_url', 'nav_icons']);
+    .in('key', ['logo_url', 'coin_url', 'nav_icons', ...COMBO_KEYS]);
   if (error) return dbFail(req, reply, error, 'config failed');
   const byKey = new Map(data.map((r) => [r.key, r.value]));
+  const num = (k) => Number(byKey.get(k) ?? SETTINGS[k].def);
   return {
     logoUrl: byKey.get('logo_url') ?? null,
     coinUrl: byKey.get('coin_url') ?? null,
     navIcons: byKey.get('nav_icons') ?? {},
+    // Пороги комбо — только для подсказки «+N» на экране; монеты считает сервер.
+    combo: [
+      { tps: num('tap_combo_tps1'), bonus: num('tap_combo_bonus1') },
+      { tps: num('tap_combo_tps2'), bonus: num('tap_combo_bonus2') },
+    ],
   };
 });
 
