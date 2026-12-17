@@ -16,6 +16,7 @@ import {
   BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION, createTelegramApi, handleUpdate, isHttpsUrl, parseRefParam, secretMatches,
 } from './bot.js';
 import { setupBot } from './botSetup.js';
+import { createAutoEvents } from './autoEvents.js';
 import { ECO_BUCKET, ECO_MAX_BYTES, ECO_MIME, cleanEcoMedia, ecoFilePath, ecoReportView } from './eco.js';
 
 const app = Fastify({ logger: true, trustProxy: true });
@@ -1861,6 +1862,11 @@ try {
 } catch (err) {
   app.log.error(err);
   process.exit(1);
+}
+
+// Автособытия: раз в 5 минут подводим итоги и выставляем новые (настройки — в админке, «Автособытия»).
+if (config.features.bets && !config.autoEvents.off) {
+  createAutoEvents({ supabase, log: app.log, ...config.autoEvents }).start();
 }
 
 // Сменили BOT_TOKEN (другой бот) — у нового бота нет вебхука и кнопки «Играть».

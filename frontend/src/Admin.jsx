@@ -281,6 +281,7 @@ function AdminWithEvents({ active }) {
               <p className="mt-2 text-xs text-slate-500">
                 Дедлайн: {new Date(ev.deadline).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}
                 {' · '}{ev.payout_mode === 'odds' ? 'коэффициенты' : 'тотализатор'}
+                {ev.auto_kind && <span className="text-yellow-300">{' · '}автособытие, итог подведётся сам</span>}
               </p>
               <ul className="mt-2 space-y-1">
                 {ev.options.map((o) => (

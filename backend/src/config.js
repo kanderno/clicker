@@ -36,6 +36,14 @@ export const config = {
     transfers: process.env.FEATURE_TRANSFERS !== '0',
     eco: process.env.FEATURE_ECO === '1',
   },
+  // Автособытия для прогнозов: ключ сервиса текстов (без него — только события по курсу монет с шаблонным текстом),
+  // модель и часовой пояс, в котором пишется время замера.
+  autoEvents: {
+    apiKey: process.env.EVENTS_API_KEY || '',
+    model: process.env.EVENTS_MODEL || 'gemini-flash-lite-latest',
+    timeZone: process.env.EVENTS_TZ || 'Europe/Moscow',
+    off: process.env.AUTO_EVENTS === '0',
+  },
   jwtSecret: process.env.JWT_SECRET,
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseKey: process.env.SUPABASE_SERVICE_KEY,

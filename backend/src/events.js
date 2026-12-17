@@ -8,7 +8,7 @@ export async function listEventsWithOptions(
   let q = client
     .from('events')
     .select(
-      'id, title, description, deadline, status, payout_mode, winning_option_id, refunded, created_at, resolved_at',
+      'id, title, description, deadline, status, payout_mode, winning_option_id, refunded, created_at, resolved_at, auto_kind',
     )
     .order(orderBy, { ascending })
     .limit(limit);

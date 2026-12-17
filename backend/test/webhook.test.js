@@ -24,7 +24,7 @@ const startBackend = async (env) => {
   const child = spawn(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url))], {
     env: {
       ...process.env, PORT: String(p), BOT_TOKEN: '123:TEST', JWT_SECRET: 'x'.repeat(40),
-      SUPABASE_URL: 'http://127.0.0.1:9', SUPABASE_SERVICE_KEY: 'k', ...env,
+      SUPABASE_URL: 'http://127.0.0.1:9', SUPABASE_SERVICE_KEY: 'k', AUTO_EVENTS: '0', ...env,
     },
     stdio: 'ignore',
   });
