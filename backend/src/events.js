@@ -1,9 +1,10 @@
 // Загрузка событий с вариантами двумя простыми запросами.
 // Один запрос с вложением (event_options(...)) не работает: между events и event_options
 // две связи (event_id и winning_option_id), и PostgREST не знает, какую выбрать.
+// community: null — общие события (без клана), число — события этого клана.
 export async function listEventsWithOptions(
   client,
-  { limit = 50, statuses = null, orderBy = 'created_at', ascending = false } = {},
+  { limit = 50, statuses = null, orderBy = 'created_at', ascending = false, community = null } = {},
 ) {
   let q = client
     .from('events')
@@ -13,6 +14,7 @@ export async function listEventsWithOptions(
     .order(orderBy, { ascending })
     .limit(limit);
   if (statuses) q = q.in('status', statuses);
+  q = community === null ? q.is('community_id', null) : q.eq('community_id', community);
 
   const { data: events, error } = await q;
   if (error) return { error };

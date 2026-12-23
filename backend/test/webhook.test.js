@@ -124,6 +124,8 @@ test('по умолчанию ставки и переводы включены,
   assert.equal((await eco.json()).error, 'feature_disabled');
   assert.equal((await get('/events')).status, 401); // маршрут есть, просто нужен вход
   assert.equal((await get('/transfers')).status, 401);
+  assert.equal((await get('/clans')).status, 401); // кланы включены по умолчанию
+  assert.equal((await get('/clan/messages')).status, 401);
 });
 
 test('лимит запросов нельзя обойти подделкой X-Forwarded-For: считается по игроку из JWT', async () => {

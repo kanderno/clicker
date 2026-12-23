@@ -60,6 +60,12 @@ const SETTING_GROUPS = [
     ['auto_events_odds', 'Курс монет: коэффициент на «Да» и «Нет»'],
     ['auto_events_news', 'События из новостей и спорта: 1 — да, 0 — нет'],
   ]],
+  ...(FEATURES.clans ? [['Кланы', [
+    ['community_min_level', 'Создать клан: с уровня удара'],
+    ['community_price', 'Цена создания клана, монет'],
+    ['community_max_members', 'Участников в клане, максимум'],
+    ['community_max_events', 'Открытых прогнозов в клане, максимум'],
+  ]]] : []),
   ['Рефералы', [
     ['referral_bonus', 'Монет за приглашённого друга'],
     ['referral_welcome_bonus', 'Монет новичку, пришедшему по ссылке'],
@@ -144,6 +150,7 @@ const NAV_LABELS = [
   ['game', 'Играть'],
   ...(FEATURES.transfers ? [['gift', 'Подарить']] : []),
   ...(FEATURES.bets ? [['bets', 'Прогнозы']] : []),
+  ...(FEATURES.clans ? [['clans', 'Кланы']] : []),
   ...(FEATURES.eco ? [['eco', 'Экология'], ['review', 'Проверка']] : []),
   ['wheel', 'Колесо'],
   ['locations', 'Локации'], ['bank', 'Банк'], ['admin', 'Админ'],

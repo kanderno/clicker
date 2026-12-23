@@ -5,4 +5,5 @@ export const FEATURES = {
   bets: true,
   transfers: true,
   eco: false,
+  clans: true, // кланы: выключить — clans: false здесь И FEATURE_CLANS=0 на сервере
 };

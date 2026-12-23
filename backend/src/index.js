@@ -17,6 +17,7 @@ import {
 } from './bot.js';
 import { setupBot } from './botSetup.js';
 import { createAutoEvents } from './autoEvents.js';
+import { CLAN_ROUTES, registerClanRoutes } from './clans.js';
 import { ECO_BUCKET, ECO_MAX_BYTES, ECO_MIME, cleanEcoMedia, ecoFilePath, ecoReportView } from './eco.js';
 
 const app = Fastify({ logger: true, trustProxy: true });
@@ -73,6 +74,7 @@ const disabledRoutes = new Set([
   ...(config.features.bets ? [] : BETS_ROUTES),
   ...(config.features.transfers ? [] : TRANSFER_ROUTES),
   ...(config.features.eco ? [] : ECO_ROUTES),
+  ...(config.features.clans ? [] : CLAN_ROUTES),
 ]);
 app.addHook('onRequest', async (req, reply) => {
   if (disabledRoutes.has(req.routeOptions.url)) return reply.code(404).send({ error: 'feature_disabled' });
@@ -895,27 +897,26 @@ app.post(
 // ---------- Предсказания (для игроков) ----------
 const BET_ERRORS = [
   'event_closed', 'event_not_found', 'bad_option', 'insufficient_funds',
-  'other_option', 'bad_amount', 'user_not_found',
+  'other_option', 'bad_amount', 'user_not_found', 'not_member', 'clan_free_bet',
 ];
 
 // Ставки и пулы видны всем. Множитель только для отображения: итоговая выплата считается при закрытии.
 // Открытые и недавно закрытые события одним списком: самые новые сверху, старые и закрытые ниже.
 const CLOSED_EVENTS_SHOWN = 20;
-app.get('/events', { preHandler: app.authenticate }, async (req, reply) => {
+// Общие события (community = null) или события клана, с моими ставками. { events } или { error }.
+async function playerEvents(uid, community = null) {
   const [openRes, closedRes] = await Promise.all([
-    listEventsWithOptions(supabase, { statuses: ['open'], orderBy: 'id', ascending: false }),
+    listEventsWithOptions(supabase, { statuses: ['open'], orderBy: 'id', ascending: false, community }),
     listEventsWithOptions(supabase, {
       statuses: ['resolved', 'cancelled'],
       orderBy: 'id',
       ascending: false,
       limit: CLOSED_EVENTS_SHOWN,
+      community,
     }),
   ]);
   const error = openRes.error || closedRes.error;
-  if (error) {
-    req.log.error(error, 'events list failed');
-    return reply.code(500).send({ error: 'db_error' });
-  }
+  if (error) return { error };
   const events = [...openRes.events, ...closedRes.events].sort((a, b) => b.id - a.id);
 
   const mine = new Map();
@@ -923,12 +924,9 @@ app.get('/events', { preHandler: app.authenticate }, async (req, reply) => {
     const { data: bets, error: betsErr } = await supabase
       .from('bets')
       .select('event_id, option_id, amount, free_amount, payout')
-      .eq('user_id', req.user.uid)
+      .eq('user_id', uid)
       .in('event_id', events.map((e) => e.id));
-    if (betsErr) {
-      req.log.error(betsErr, 'my bets failed');
-      return reply.code(500).send({ error: 'db_error' });
-    }
+    if (betsErr) return { error: betsErr };
     for (const b of bets) {
       mine.set(b.event_id, {
         optionId: b.option_id,
@@ -938,8 +936,26 @@ app.get('/events', { preHandler: app.authenticate }, async (req, reply) => {
       });
     }
   }
-
   return { events: toPlayerView(events, mine) };
+}
+
+// Числовые настройки с умолчаниями из SETTINGS: { values } или { error }.
+async function loadNumSettings(keys) {
+  const { data, error } = await supabase.from('settings').select('key, value').in('key', keys);
+  if (error) return { error };
+  const byKey = new Map(data.map((r) => [r.key, Number(r.value)]));
+  return { values: Object.fromEntries(keys.map((k) => [k, byKey.get(k) ?? SETTINGS[k].def])) };
+}
+
+registerClanRoutes(app, { supabase, playerEvents, loadNumSettings });
+
+app.get('/events', { preHandler: app.authenticate }, async (req, reply) => {
+  const { events, error } = await playerEvents(req.user.uid);
+  if (error) {
+    req.log.error(error, 'events list failed');
+    return reply.code(500).send({ error: 'db_error' });
+  }
+  return { events };
 });
 
 app.post(

@@ -166,6 +166,47 @@ export async function mockRequest(path, options = {}) {
       return { steals: [], balance: s.balance };
     case '/transfers/unseen':
       return { transfers: [], balance: s.balance };
+    case '/clans/1/join':
+    case '/clans':
+      if (options.method === 'POST') {
+        s.clan = { id: 1, name: body.name ?? 'Сибирские пельмени', description: body.description || 'Лепим и угадываем вместе', isPrivate: !!body.isPrivate, membersCount: 3 };
+        return { id: 1, status: 'joined' };
+      }
+      return {
+        myClanId: null, invites: [], requested: [], minLevel: 3, price: 0, myLevel: s.tapLevel,
+        clans: [
+          { id: 1, name: 'Сибирские пельмени', description: 'Лепим и угадываем вместе', isPrivate: false, membersCount: 12 },
+          { id: 2, name: 'Уральский цех', description: null, isPrivate: true, membersCount: 5 },
+        ],
+      };
+    case '/clan':
+      if (!s.clan) return { clan: null };
+      return {
+        clan: s.clan, role: 'owner', invited: [],
+        requests: [{ id: 12, username: 'u2', firstName: 'Олег' }],
+        members: [
+          { user: { id: 1, firstName: 'Ты' }, role: 'owner', isMe: true },
+          { user: { id: 10, firstName: 'Даша' }, role: 'member' },
+          { user: { id: 11, firstName: 'Артём' }, role: 'member' },
+        ],
+      };
+    case '/clan/messages':
+      return path.includes('after=') ? { messages: [] } : {
+        messages: [
+          { id: 1, text: 'Всем привет! Кто сегодня ставит на уральские?', createdAt: new Date(Date.now() - 6e5).toISOString(), user: { id: 10, firstName: 'Даша' } },
+          { id: 2, text: 'Я за сибирские 💪', createdAt: new Date(Date.now() - 3e5).toISOString(), user: { id: 1, firstName: 'Ты' }, isMe: true },
+        ],
+      };
+    case '/clan/events':
+      return {
+        balance: s.balance, isOwner: true,
+        events: [{
+          id: 7, title: 'Кто больше налепит за вечер: Даша или Артём?', description: null, status: 'open', bettingOpen: false,
+          deadline: new Date(Date.now() - 6e4).toISOString(), totalPool: 8000, payoutMode: 'pool', winningOptionId: null,
+          myBet: { optionId: 71, amount: 3000, freeAmount: 0, payout: null },
+          options: [{ id: 71, title: 'Даша', pool: 5000, multiplier: 1.6 }, { id: 72, title: 'Артём', pool: 3000, multiplier: 2.67 }],
+        }],
+      };
     case '/notices/unseen':
       return { notices: [], balance: s.balance };
     default:

@@ -161,3 +161,21 @@ export const adminCreateLeague = (p) => request('/admin/leagues', json('POST', p
 export const adminUpdateLeague = (id, p) => request(`/admin/leagues/${id}`, json('PATCH', p));
 export const adminDeleteLeague = (id) => request(`/admin/leagues/${id}`, { method: 'DELETE' });
 export const adminUploadImage = (mime, data) => request('/admin/images', json('POST', { mime, data }));
+
+// ---------- Кланы ----------
+export const getClans = (q = '') => request(`/clans${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+export const createClan = (name, description, isPrivate) =>
+  request('/clans', json('POST', { name, ...(description ? { description } : {}), isPrivate }));
+export const joinClan = (id) => request(`/clans/${id}/join`, { method: 'POST' });
+export const cancelClanRequest = (id) => request(`/clans/${id}/cancel`, { method: 'POST' });
+export const getMyClan = () => request('/clan');
+export const leaveClan = () => request('/clan/leave', { method: 'POST' });
+export const decideClanRequest = (userId, accept) => request(`/clan/requests/${userId}`, json('POST', { accept }));
+export const inviteToClan = (userId) => request('/clan/invite', json('POST', { userId }));
+export const kickFromClan = (userId) => request('/clan/kick', json('POST', { userId }));
+export const searchClanCandidates = (q) => request(`/clan/search?q=${encodeURIComponent(q)}`);
+export const getClanMessages = (after = 0) => request(`/clan/messages${after ? `?after=${after}` : ''}`);
+export const sendClanMessage = (text) => request('/clan/messages', json('POST', { text }));
+export const getClanEvents = () => request('/clan/events');
+export const createClanEvent = (payload) => request('/clan/events', json('POST', payload));
+export const resolveClanEvent = (id, optionId) => request(`/clan/events/${id}/resolve`, json('POST', { optionId }));

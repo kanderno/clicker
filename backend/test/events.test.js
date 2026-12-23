@@ -15,6 +15,8 @@ function fakeClient(tables, failTable = null) {
         },
         limit: (n) => ((rows = rows.slice(0, n)), b),
         in: (col, vals) => ((rows = rows.filter((r) => vals.includes(r[col]))), b),
+        is: (col, val) => ((rows = rows.filter((r) => (r[col] ?? null) === val)), b),
+        eq: (col, val) => ((rows = rows.filter((r) => r[col] === val)), b),
         then: (res) => res(name === failTable ? { data: null, error: { message: 'boom' } } : { data: rows, error: null }),
       };
       return b;
@@ -42,6 +44,16 @@ test('варианты привязаны к своим событиям и от
   assert.deepEqual(events[1].options.map((o) => o.title), ['Да', 'Нет']);
   assert.equal(events[0].options.length, 2);
   assert.equal('event_id' in events[1].options[0], false);
+});
+
+test('клановые события не попадают в общий список, а список клана — только его события', async () => {
+  const withClan = {
+    ...tables,
+    events: [...tables.events, { id: 3, title: 'C', created_at: '2026-01-03', community_id: 7 }],
+    event_options: [...tables.event_options, { id: 30, event_id: 3, title: 'Z', pool: 0, position: 1 }],
+  };
+  assert.deepEqual((await listEventsWithOptions(fakeClient(withClan))).events.map((e) => e.id), [2, 1]);
+  assert.deepEqual((await listEventsWithOptions(fakeClient(withClan), { community: 7 })).events.map((e) => e.id), [3]);
 });
 
 test('пустой список событий', async () => {

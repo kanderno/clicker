@@ -8,6 +8,7 @@ import Game from './Game.jsx';
 import Bank from './Bank.jsx';
 import Transfer, { userLabel } from './Transfer.jsx';
 import Predictions from './Predictions.jsx';
+import Clans from './Clans.jsx';
 import Wheel from './Wheel.jsx';
 import Locations from './Locations.jsx';
 import Admin from './Admin.jsx';
@@ -20,6 +21,7 @@ const BASE_TABS = [
   { id: 'game', label: 'Играть', icon: 'game' },
   ...(FEATURES.transfers ? [{ id: 'gift', label: 'Подарить', icon: 'gift' }] : []),
   ...(FEATURES.bets ? [{ id: 'bets', label: 'Прогнозы', icon: 'bets' }] : []),
+  ...(FEATURES.clans ? [{ id: 'clans', label: 'Кланы', icon: 'clans' }] : []),
   ...(FEATURES.eco ? [{ id: 'eco', label: 'Экология', icon: 'eco' }] : []),
   { id: 'wheel', label: 'Колесо', icon: 'wheel' },
   { id: 'locations', label: 'Локации', icon: 'locations' },
@@ -34,6 +36,14 @@ const ICONS = {
     </>
   ),
   bets: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  clans: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M2.5 20c0-3.6 2.9-6.3 6.5-6.3s6.5 2.7 6.5 6.3" />
+      <circle cx="17" cy="9" r="2.6" />
+      <path d="M16.5 13.8c2.9.2 5 2.6 5 5.7" />
+    </>
+  ),
   wheel: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -242,6 +252,11 @@ function Main({ user }) {
         {FEATURES.bets && (
           <div className={tab === 'bets' ? 'h-full' : 'hidden'}>
             <Predictions active={tab === 'bets'} balance={balance} onBalance={setBalance} />
+          </div>
+        )}
+        {FEATURES.clans && (
+          <div className={tab === 'clans' ? 'h-full' : 'hidden'}>
+            <Clans active={tab === 'clans'} balance={balance} onBalance={setBalance} />
           </div>
         )}
         {FEATURES.eco && (

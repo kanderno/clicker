@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getEvents, getFreeBets, getMyBets, placeBet, placeFreeBet } from './api.js';
+import { getClanEvents, getEvents, getFreeBets, getMyBets, placeBet, placeFreeBet, resolveClanEvent } from './api.js';
 import Coin from './Coin.jsx';
 
 const fmt = (n) => Number(n).toLocaleString('ru-RU');
@@ -14,11 +14,16 @@ const ERRORS = {
   insufficient_funds: 'Недостаточно монет',
   other_option: 'Ты уже поставил на другой вариант этого события',
   bad_amount: 'Введи целое число больше нуля',
+  not_member: 'Ставить могут только участники клана',
+  clan_free_bet: 'В прогнозах клана бесплатные ставки не используются',
+  event_not_finished: 'Итог можно подвести только после окончания приёма ставок',
+  not_owner: 'Это может только глава клана',
   db_error: 'Ошибка сервера, попробуй ещё раз',
 };
 const errText = (e) => ERRORS[e.message] || 'Не получилось, проверь сумму и попробуй ещё раз';
 
-export default function Predictions({ active, balance, onBalance }) {
+// clan — прогнозы моего клана (без «Моих ставок» и фрибетов; глава подводит итог). reloadKey — перезагрузить список.
+export default function Predictions({ active, balance, onBalance, clan = false, reloadKey = 0 }) {
   const [events, setEvents] = useState(null);
   const [sel, setSel] = useState(null); // { eventId, optionId }
   const [amount, setAmount] = useState('');
@@ -28,8 +33,22 @@ export default function Predictions({ active, balance, onBalance }) {
   const [history, setHistory] = useState([]);
   const [freeBets, setFreeBets] = useState([]);
   const [view, setView] = useState('events'); // 'events' | 'mine'
+  const [isOwner, setIsOwner] = useState(false);
+  const [settle, setSettle] = useState(null); // { eventId, optionId } — глава подтверждает итог (optionId null = отмена)
 
   const load = useCallback(async () => {
+    if (clan) {
+      try {
+        const r = await getClanEvents();
+        setEvents(r.events);
+        setIsOwner(r.isOwner);
+        onBalance(r.balance);
+        setLoadError(false);
+      } catch {
+        setLoadError(true);
+      }
+      return;
+    }
     try {
       const [ev, mine, fb] = await Promise.all([getEvents(), getMyBets(), getFreeBets()]);
       setEvents(ev.events);
@@ -40,7 +59,7 @@ export default function Predictions({ active, balance, onBalance }) {
     } catch {
       setLoadError(true);
     }
-  }, [onBalance]);
+  }, [onBalance, clan]);
 
   // Обновляем при открытии вкладки и каждые 20 секунд, пока она открыта.
   useEffect(() => {
@@ -48,7 +67,22 @@ export default function Predictions({ active, balance, onBalance }) {
     load();
     const t = setInterval(load, 20000);
     return () => clearInterval(t);
-  }, [active, load]);
+  }, [active, load, reloadKey]);
+
+  const confirmSettle = async () => {
+    const { eventId, optionId } = settle;
+    setBusy(true);
+    try {
+      await resolveClanEvent(eventId, optionId);
+      setMsg({ eventId, ok: true, text: optionId ? 'Итог подведён, выигрыши выплачены' : 'Прогноз отменён, ставки возвращены' });
+      setSettle(null);
+      await load();
+    } catch (e) {
+      setMsg({ eventId, ok: false, text: errText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     const value = Number(amount);
@@ -92,7 +126,8 @@ export default function Predictions({ active, balance, onBalance }) {
   };
 
   return (
-    <div className="h-full overflow-y-auto px-4 py-6 text-white">
+    <div className={clan ? 'text-white' : 'h-full overflow-y-auto px-4 py-6 text-white'}>
+      {!clan && (<>
       <h1 className="text-center text-xl font-bold">Прогнозы</h1>
       <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-slate-400">
         Кошелёк: <Coin className="w-4 h-4" /> <span className="font-semibold text-yellow-400">{fmt(balance)}</span>
@@ -109,6 +144,7 @@ export default function Predictions({ active, balance, onBalance }) {
           </button>
         ))}
       </div>
+      </>)}
 
       {view === 'events' && freeBets.length > 0 && (
         <p className="mt-2 text-center text-xs text-emerald-300">
@@ -119,7 +155,9 @@ export default function Predictions({ active, balance, onBalance }) {
       {events === null && !loadError && <p className="mt-6 text-center text-sm text-slate-500">Загрузка…</p>}
       {loadError && <p className="mt-6 text-center text-sm text-red-400">Не удалось загрузить события</p>}
       {view === 'events' && events?.length === 0 && (
-        <p className="mt-6 text-center text-sm text-slate-500">Пока нет событий. Загляни позже.</p>
+        <p className="mt-6 text-center text-sm text-slate-500">
+          {clan ? (isOwner ? 'Пока нет прогнозов. Создай первый для своего клана.' : 'Глава клана ещё не создал прогнозов.') : 'Пока нет событий. Загляни позже.'}
+        </p>
       )}
 
       {view === 'events' && (
@@ -259,6 +297,48 @@ export default function Predictions({ active, balance, onBalance }) {
                 </div>
               )}
 
+              {clan && isOwner && ev.status === 'open' && (
+                <div className="mt-3 rounded-xl bg-slate-900/70 p-3 text-xs">
+                  {settle?.eventId === ev.id ? (
+                    <>
+                      <p className="text-slate-300">
+                        {settle.optionId
+                          ? <>Победил вариант <b className="text-yellow-300">«{ev.options.find((o) => o.id === settle.optionId)?.title}»</b>? Банк разделят угадавшие, отменить будет нельзя.</>
+                          : 'Отменить прогноз? Все ставки вернутся игрокам.'}
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" disabled={busy} onClick={confirmSettle}
+                          className="flex-1 rounded-lg bg-yellow-400 py-2 font-semibold text-slate-950 active:bg-yellow-300 disabled:opacity-50">
+                          Да, подтвердить
+                        </button>
+                        <button type="button" onClick={() => setSettle(null)}
+                          className="flex-1 rounded-lg bg-slate-700/60 py-2 text-slate-300 active:bg-slate-600">
+                          Назад
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-slate-400">
+                        {ev.bettingOpen ? 'Ты глава: итог подведёшь после окончания приёма ставок.' : 'Приём ставок закончен. Кто победил?'}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {!ev.bettingOpen && ev.options.map((o) => (
+                          <button key={o.id} type="button" onClick={() => setSettle({ eventId: ev.id, optionId: o.id })}
+                            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-300 ring-1 ring-emerald-500/40 active:bg-emerald-500/30">
+                            {o.title}
+                          </button>
+                        ))}
+                        <button type="button" onClick={() => setSettle({ eventId: ev.id, optionId: null })}
+                          className="rounded-lg bg-red-500/15 px-3 py-1.5 text-red-300 ring-1 ring-red-500/30 active:bg-red-500/25">
+                          Отменить и вернуть ставки
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
               {msg?.eventId === ev.id && (
                 <p className={`mt-2 text-sm ${msg.ok ? 'text-emerald-300' : 'text-red-400'}`}>{msg.text}</p>
               )}
@@ -301,10 +381,10 @@ export default function Predictions({ active, balance, onBalance }) {
         </div>
       )}
 
-      <p className="pb-2 text-center text-xs text-slate-500">
+      {!clan && <p className="pb-2 text-center text-xs text-slate-500">
         «Фикс. коэффициент» — выплата известна заранее: ставка × коэффициент. У остальных событий множитель
         ориентировочный: он меняется, пока другие делают ставки, итог считается при закрытии события.
-      </p>
+      </p>}
     </div>
   );
 }
