@@ -1,4 +1,8 @@
+import { useEffect } from 'react';
+import { CountUp, burst } from './Fx.jsx';
+
 const fmt = (n) => Number(n).toLocaleString('ru-RU');
+const GOOD = new Set(['bet_win', 'league_reward', 'referral', 'referral_welcome', 'eco_approved']);
 
 // Как показывать уведомление каждого вида: знак суммы, цвет и подпись.
 const KINDS = {
@@ -22,6 +26,16 @@ function headline(list) {
 
 export default function NoticesModal({ list, onClose }) {
   const head = headline(list);
+  const good = list.some((n) => GOOD.has(n.kind));
+  // Хорошие новости встречаем салютом
+  useEffect(() => {
+    if (!good) return undefined;
+    const t = setTimeout(() => {
+      burst(null);
+      burst(null, { kind: 'coins', count: 18 });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [good]);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 px-6 backdrop-blur-sm">
       <div className="notice-card w-full max-w-sm rounded-2xl bg-slate-800 p-6 text-center text-white shadow-2xl">
@@ -30,11 +44,13 @@ export default function NoticesModal({ list, onClose }) {
           {list.map((n) => {
             const k = KINDS[n.kind] ?? FALLBACK;
             return (
-              <div key={n.id} className="rounded-xl bg-slate-900/70 px-3 py-2 text-left text-sm">
+              <div key={n.id} className="fx-pop rounded-xl bg-slate-900/70 px-3 py-2 text-left text-sm">
                 <div className="flex items-start justify-between gap-3">
                   <span className="min-w-0 break-words font-semibold">{n.title}</span>
                   {n.amount > 0 && !k.hideAmount && (
-                    <b className={`shrink-0 tabular-nums ${k.cls}`}>{k.sign}{fmt(n.amount)}</b>
+                    <b className={`shrink-0 tabular-nums ${k.cls}`}>
+                      {k.sign}{GOOD.has(n.kind) ? <CountUp value={n.amount} from={0} duration={1100} /> : fmt(n.amount)}
+                    </b>
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-400">{k.text(n)}</p>

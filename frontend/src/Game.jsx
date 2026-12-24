@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { burst } from './Fx.jsx';
 import WebApp from '@twa-dev/sdk';
 import { assetUrl, buySteal, claimStreak, getGameState, login, sendTaps, stealFrom, upgradeTap } from './api.js';
 import { AssetsContext } from './assets.js';
@@ -212,7 +213,10 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
 
   const doUpgrade = () => act(upgradeTap, (r) => `Удар прокачан до ${r.level} уровня: +${fmt(r.level)} за тап`);
   const doClaim = () =>
-    act(claimStreak, (r) => `День ${r.day}: ${rewardParts(r).join(' + ') || 'награда получена'}`);
+    act(claimStreak, (r) => {
+      burst(document.querySelector('.streak-claim'), { kind: 'coins', count: 18 });
+      return `День ${r.day}: ${rewardParts(r).join(' + ') || 'награда получена'}`;
+    });
   const doBuySteal = () => act(buySteal, (r) => `Куплен заряд кражи. Всего: ${r.charges}`);
 
   const askSteal = (p) => {

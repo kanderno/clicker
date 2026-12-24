@@ -5,6 +5,7 @@ import {
 } from './api.js';
 import Avatar, { displayName } from './Avatar.jsx';
 import Predictions from './Predictions.jsx';
+import { burst } from './Fx.jsx';
 
 const fmt = (n) => Number(n).toLocaleString('ru-RU');
 const fmtTime = (iso) => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -86,6 +87,7 @@ function Browse({ onJoined }) {
     try {
       const r = await fn();
       if (r?.status === 'joined' || r?.id) {
+        burst(null);
         onJoined();
         return;
       }
@@ -151,7 +153,7 @@ function Browse({ onJoined }) {
             </div>
           </>
         ) : canCreate ? (
-          <button type="button" className={`${btnMain} w-full`} onClick={() => setCreating(true)}>Создать свой клан</button>
+          <button type="button" className={`${btnMain} fx-shine w-full`} onClick={() => setCreating(true)}>Создать свой клан</button>
         ) : (
           <p className="text-center text-sm text-slate-400">
             Создать свой клан можно с <b className="text-yellow-300">{data.minLevel} уровня удара</b> (у тебя {data.myLevel}).
@@ -249,7 +251,7 @@ function Chat({ active }) {
       <div ref={box} className="h-[50vh] space-y-2 overflow-y-auto rounded-2xl bg-slate-900/60 p-3">
         {messages.length === 0 && <p className="mt-6 text-center text-sm text-slate-500">Сообщений пока нет. Напиши первым!</p>}
         {messages.map((m) => (
-          <div key={m.id} className={`flex gap-2 ${m.isMe ? 'flex-row-reverse' : ''}`}>
+          <div key={m.id} className={`fx-pop flex gap-2 ${m.isMe ? 'flex-row-reverse' : ''}`}>
             <Avatar user={m.user} className="h-7 w-7 shrink-0" />
             <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm ${m.isMe ? 'bg-yellow-400/20' : 'bg-slate-800'}`}>
               {!m.isMe && <p className="text-xs font-semibold text-yellow-300">{displayName(m.user)}</p>}
@@ -292,6 +294,7 @@ function ClanBets({ active, balance, onBalance, isOwner }) {
       setForm({ title: '', options: ['', ''], hours: 24 });
       setOpen(false);
       setMsg({ ok: true, text: 'Прогноз создан' });
+      burst(null);
       setReloadKey((k) => k + 1);
     } catch (e) {
       setMsg({ ok: false, text: errText(e) });
@@ -346,7 +349,7 @@ function ClanBets({ active, balance, onBalance, isOwner }) {
               </div>
             </>
           ) : (
-            <button type="button" className={`${btnMain} w-full`} onClick={() => setOpen(true)}>+ Новый прогноз</button>
+            <button type="button" className={`${btnMain} fx-shine w-full`} onClick={() => setOpen(true)}>+ Новый прогноз</button>
           )}
         </div>
       )}
@@ -528,7 +531,7 @@ export default function Clans({ active, balance, onBalance }) {
             {[
               ['chat', 'Чат'],
               ['bets', 'Прогнозы'],
-              ['members', `Участники${mine.requests.length ? ` · ${mine.requests.length} 🔔` : ''}`],
+              ['members', <>Участники{mine.requests.length > 0 && <> · {mine.requests.length} <span className="fx-badge-pulse">🔔</span></>}</>],
             ].map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id}
                 onClick={() => setView(id)} className={`sub-tab ${view === id ? 'is-active' : ''}`}>

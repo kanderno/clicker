@@ -1,0 +1,65 @@
+/* Анимации «для настроения» (Fx.jsx). При «уменьшить движение» в системе — без движения. */
+
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+.fx-confetti { position: absolute; width: 8px; height: 12px; border-radius: 2px; will-change: transform, opacity; }
+.fx-coin {
+  position: absolute; width: 16px; height: 16px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #f5b83d 45%, #b9741a 100%);
+  box-shadow: inset 0 -2px 0 rgba(120, 70, 10, .45), 0 1px 3px rgba(0, 0, 0, .35);
+  will-change: transform, opacity;
+}
+
+/* Коэффициент меняется: вспышка и стрелка */
+.fx-live { display: inline-flex; align-items: center; gap: 2px; border-radius: 6px; padding: 0 3px; transition: background-color .4s; }
+.fx-live.is-up { background: rgba(52, 211, 153, .22); color: #6ee7b7; }
+.fx-live.is-down { background: rgba(248, 113, 113, .2); color: #fca5a5; }
+.fx-trend { font-size: 9px; }
+
+/* Таймер до закрытия ставок */
+.fx-countdown { display: inline-block; border-radius: 6px; padding: 1px 6px; background: rgba(148, 163, 184, .15); color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.fx-countdown.is-soon { background: rgba(248, 113, 113, .2); color: #fca5a5; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Карточки выезжают по очереди: style="--i: <номер>" */
+  .fx-rise { animation: fx-rise .45s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc(min(var(--i, 0), 8) * 55ms); }
+  @keyframes fx-rise { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+
+  /* Новые сообщения в чате и строки списков */
+  .fx-pop { animation: fx-pop .32s cubic-bezier(.2, 1.4, .4, 1) both; }
+  @keyframes fx-pop { from { opacity: 0; transform: scale(.85); } }
+
+  /* Блик по главной кнопке раз в несколько секунд */
+  .fx-shine { position: relative; overflow: hidden; isolation: isolate; }
+  .fx-shine::after {
+    content: ''; position: absolute; inset: -20% auto -20% -60%; width: 45%; z-index: 1; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+    transform: skewX(-18deg); animation: fx-shine 3.8s ease-in-out infinite;
+  }
+  @keyframes fx-shine { 0%, 62% { left: -60%; } 100% { left: 130%; } }
+
+  /* Последний час до закрытия ставок — пульс */
+  .fx-countdown.is-soon { animation: fx-pulse 1.2s ease-in-out infinite; }
+  @keyframes fx-pulse { 50% { box-shadow: 0 0 0 4px rgba(248, 113, 113, .18); } }
+
+  /* Значок с новыми заявками / уведомлениями */
+  .fx-badge-pulse { display: inline-block; animation: fx-ring 1.6s ease-in-out infinite; }
+  @keyframes fx-ring { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(14deg); } 85% { transform: rotate(-12deg); } 92% { transform: rotate(6deg); } }
+
+  /* Иконка вкладки «подпрыгивает», когда её выбирают */
+  .app-nav-item.is-active .nav-icon { animation: fx-nav-pop .42s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes fx-nav-pop { 0% { transform: scale(.8); } 60% { transform: scale(1.12) translateY(-2px); } 100% { transform: none; } }
+
+  /* Победивший вариант и выигрыш в карточке подсвечиваются */
+  .fx-winner { animation: fx-glow 2.4s ease-in-out infinite; }
+  @keyframes fx-glow { 50% { box-shadow: 0 0 0 1px rgba(52, 211, 153, .6), 0 0 18px rgba(52, 211, 153, .35); } }
+
+  /* Окно уведомлений появляется с пружинкой */
+  .notice-card { animation: fx-modal .42s cubic-bezier(.2, 1.3, .4, 1) both; }
+  @keyframes fx-modal { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+}
+
+/* Светлая тема */
+:root[data-theme="light"] .fx-countdown { background: rgba(100, 116, 139, .14); color: #475569; }
+:root[data-theme="light"] .fx-countdown.is-soon { background: rgba(220, 38, 38, .12); color: #b91c1c; }
+:root[data-theme="light"] .fx-live.is-up { color: #047857; }
+:root[data-theme="light"] .fx-live.is-down { color: #b91c1c; }

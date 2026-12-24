@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { burst } from './Fx.jsx';
 import WebApp from '@twa-dev/sdk';
 import { assetUrl, getWheel, spinWheel } from './api.js';
 import Coin from './Coin.jsx';
@@ -69,6 +70,7 @@ export default function Wheel({ active, balance, onBalance }) {
       const idx = data.prizes.findIndex((p) => p.id === r.prize.id);
       const finish = () => {
         setResult(r.prize);
+        burst(null, { kind: r.prize.kind === 'coins' ? 'coins' : 'confetti', count: r.prize.kind === 'coins' ? 22 : 36 });
         onBalance(r.balance); // баланс показываем только после остановки колеса, чтобы не спойлерить
         try {
           WebApp.HapticFeedback.notificationOccurred('success');

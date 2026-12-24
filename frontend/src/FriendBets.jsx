@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createFriendBet } from './api.js';
 import Predictions from './Predictions.jsx';
+import { burst } from './Fx.jsx';
 
 const ERRORS = {
   too_many_events: 'Слишком много открытых прогнозов: сначала подведи итог по старым',
@@ -41,6 +42,7 @@ export default function FriendBets({ active, balance, onBalance }) {
       setForm(EMPTY);
       setOpen(false);
       setMsg({ ok: true, text: 'Прогноз создан. Позови друзей кнопкой «Пригласить друзей» на карточке.' });
+      burst(null);
       setReloadKey((k) => k + 1);
     } catch (e) {
       setMsg({ ok: false, text: errText(e) });
@@ -99,7 +101,7 @@ export default function FriendBets({ active, balance, onBalance }) {
           </>
         ) : (
           <button type="button" onClick={() => setOpen(true)}
-            className="w-full rounded-xl bg-yellow-400 py-2.5 font-semibold text-slate-950 active:bg-yellow-300">
+            className="fx-shine w-full rounded-xl bg-yellow-400 py-2.5 font-semibold text-slate-950 active:bg-yellow-300">
             + Создать прогноз и позвать друзей
           </button>
         )}

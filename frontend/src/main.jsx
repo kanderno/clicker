@@ -4,6 +4,7 @@ import WebApp from '@twa-dev/sdk';
 import App from './App.jsx';
 import './index.css';
 import './pelmen.css';
+import './fx.css';
 
 WebApp.ready();
 WebApp.expand();

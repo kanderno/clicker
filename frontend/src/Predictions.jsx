@@ -6,6 +6,7 @@ import {
 import Avatar, { displayName } from './Avatar.jsx';
 import Coin from './Coin.jsx';
 import FriendBets from './FriendBets.jsx';
+import { CountUp, Countdown, LiveValue, burst } from './Fx.jsx';
 
 const fmt = (n) => Number(n).toLocaleString('ru-RU');
 const fmtDate = (iso) =>
@@ -182,9 +183,12 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
     if (await run(eventId, () => resolve(eventId, optionId), okText)) setSettle(null);
   };
 
-  const vote = (eventId, fair) => run(eventId, () => voteEvent(eventId, fair), 'Спасибо, оценка учтена');
+  const vote = async (eventId, fair, el) => {
+    if (await run(eventId, () => voteEvent(eventId, fair), 'Спасибо, оценка учтена')) burst(el, { count: 18 });
+  };
 
-  const submit = async () => {
+  const submit = async (e) => {
+    const btn = e?.currentTarget;
     const value = Number(amount);
     if (!sel || !Number.isInteger(value) || value <= 0) {
       setMsg({ eventId: sel?.eventId, ok: false, text: ERRORS.bad_amount });
@@ -196,6 +200,7 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
       const r = await placeBet(sel.eventId, sel.optionId, value);
       onBalance(r.balance);
       setMsg({ eventId: sel.eventId, ok: true, text: `Ставка принята: всего ${fmt(r.myStake)}` });
+      burst(btn, { kind: 'coins' });
       setSel(null);
       setAmount('');
       await load();
@@ -244,7 +249,7 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
       {events?.length === 0 && <p className="mt-6 text-center text-sm text-slate-500">{emptyText}</p>}
 
       <div className="mt-4 space-y-4 pb-4">
-        {events?.map((ev) => {
+        {events?.map((ev, idx) => {
           const closed = ev.status !== 'open';
           const mine = ev.myBet;
           const panelOpen = sel?.eventId === ev.id && ev.bettingOpen;
@@ -256,7 +261,7 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
             : null;
           const preview = panelOpen && ev.payoutMode === 'pool' && validStake ? poolPreview(ev, sel.optionId, stake) : null;
           return (
-            <div key={ev.id} className={`rounded-2xl bg-slate-800/70 p-4 ${closed ? 'opacity-80' : ''}`}>
+            <div key={ev.id} style={{ '--i': idx }} className={`fx-rise rounded-2xl bg-slate-800/70 p-4 ${closed ? 'opacity-80' : ''}`}>
               <div className="flex items-start justify-between gap-3">
                 <p className="font-semibold leading-snug">{ev.title}</p>
                 {closed && (
@@ -269,8 +274,9 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
               <TruthBadge creator={ev.creator} />
               {ev.description && <p className="mt-1 text-sm text-slate-400">{ev.description}</p>}
               <p className={`mt-2 text-xs ${ev.bettingOpen || closed ? 'text-slate-500' : 'text-amber-400'}`}>
+                {ev.bettingOpen && <><Countdown deadline={ev.deadline} />{' '}</>}
                 {ev.bettingOpen
-                  ? `Ставки до ${fmtDate(ev.deadline)}`
+                  ? `до ${fmtDate(ev.deadline)}`
                   : closed
                     ? (ev.refunded || ev.status === 'cancelled' ? 'Ставки возвращены' : 'Событие закрыто')
                     : 'Ставки закрыты, ждём результат'}
@@ -294,7 +300,7 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
                         setMsg(null);
                       }}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm
-                        ${selected ? 'bg-yellow-400/20 ring-1 ring-yellow-400' : isMine || isWinner ? 'bg-emerald-500/15 ring-1 ring-emerald-500/50' : 'bg-slate-900/70'}
+                        ${selected ? 'bg-yellow-400/20 ring-1 ring-yellow-400' : isMine || isWinner ? 'bg-emerald-500/15 ring-1 ring-emerald-500/50' : 'bg-slate-900/70'} ${isWinner ? 'fx-winner' : ''}
                         ${locked && !isWinner && !isMine ? 'opacity-50' : locked ? '' : 'active:bg-slate-700'}`}
                     >
                       <span>
@@ -309,7 +315,9 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
                       <span className="shrink-0 pl-3 text-right text-xs tabular-nums text-slate-400">
                         {fmt(o.pool)}
                         <span className="ml-2 text-yellow-300">
-                          {o.multiplier ? `x${o.multiplier}` : ev.payoutMode === 'pool' ? 'x—' : ''}
+                          <LiveValue value={o.multiplier ?? null}>
+                            {o.multiplier ? `x${o.multiplier}` : ev.payoutMode === 'pool' ? 'x—' : ''}
+                          </LiveValue>
                         </span>
                       </span>
                     </button>
@@ -369,7 +377,7 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
                   )}
 
                   <button type="button" disabled={busy} onClick={submit}
-                    className="mt-3 w-full rounded-xl bg-yellow-400 py-2.5 font-semibold text-slate-950 active:bg-yellow-300 disabled:opacity-50">
+                    className="fx-shine mt-3 w-full rounded-xl bg-yellow-400 py-2.5 font-semibold text-slate-950 active:bg-yellow-300 disabled:opacity-50">
                     Поставить
                   </button>
 
@@ -445,11 +453,11 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
                 <div className="mt-3 rounded-xl bg-slate-900/70 p-3 text-xs">
                   <p className="text-slate-300">Создатель подвёл итог честно?</p>
                   <div className="mt-2 flex gap-2">
-                    <button type="button" disabled={busy} onClick={() => vote(ev.id, true)}
+                    <button type="button" disabled={busy} onClick={(e) => vote(ev.id, true, e.currentTarget)}
                       className="flex-1 rounded-lg bg-emerald-500/20 py-2 font-semibold text-emerald-300 ring-1 ring-emerald-500/40 disabled:opacity-50">
                       👍 Честно
                     </button>
-                    <button type="button" disabled={busy} onClick={() => vote(ev.id, false)}
+                    <button type="button" disabled={busy} onClick={(e) => vote(ev.id, false, e.currentTarget)}
                       className="flex-1 rounded-lg bg-red-500/15 py-2 font-semibold text-red-300 ring-1 ring-red-500/30 disabled:opacity-50">
                       👎 Нечестно
                     </button>
@@ -476,7 +484,7 @@ export default function Predictions({ active, balance, onBalance, scope = 'globa
     <div className="h-full overflow-y-auto px-4 py-6 text-white">
       <h1 className="text-center text-xl font-bold">Прогнозы</h1>
       <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-slate-400">
-        Кошелёк: <Coin className="w-4 h-4" /> <span className="font-semibold text-yellow-400">{fmt(balance)}</span>
+        Кошелёк: <Coin className="w-4 h-4" /> <CountUp value={Number(balance)} className="font-semibold text-yellow-400" />
       </p>
 
       <div className="sub-tabs mt-4" role="tablist">

@@ -179,6 +179,10 @@ export async function mockRequest(path, options = {}) {
           { id: 2, name: 'Уральский цех', description: null, isPrivate: true, membersCount: 5 },
         ],
       };
+    case '/bet':
+      if (body.amount > s.balance) fail('insufficient_funds');
+      s.balance -= body.amount;
+      return { balance: s.balance, myStake: body.amount, optionPool: body.amount };
     case '/friend-bets':
       if (options.method === 'POST') return { id: 9 };
       return {
