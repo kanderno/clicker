@@ -54,6 +54,10 @@ test('клановые события не попадают в общий спи
   };
   assert.deepEqual((await listEventsWithOptions(fakeClient(withClan))).events.map((e) => e.id), [2, 1]);
   assert.deepEqual((await listEventsWithOptions(fakeClient(withClan), { community: 7 })).events.map((e) => e.id), [3]);
+  // прогноз игрока (creator_id) тоже не общий, его достают по ids
+  withClan.events.push({ id: 4, title: 'D', created_at: '2026-01-04', creator_id: 5 });
+  assert.deepEqual((await listEventsWithOptions(fakeClient(withClan))).events.map((e) => e.id), [2, 1]);
+  assert.deepEqual((await listEventsWithOptions(fakeClient(withClan), { ids: [4] })).events.map((e) => e.id), [4]);
 });
 
 test('пустой список событий', async () => {
@@ -208,4 +212,29 @@ test('toMyBetsView: без поля free_amount (старые данные) сч
   );
   assert.equal(v.freeAmount, 0);
   assert.equal(v.profit, 80);
+});
+
+import { truthView, withCreators } from '../src/events.js';
+
+test('рейтинг честности: доля голосов «честно», без голосов — null', () => {
+  assert.deepEqual(truthView({ truth_settled: 12, truth_fair: 99, truth_unfair: 1 }), { settled: 12, votes: 100, fairPct: 99 });
+  assert.deepEqual(truthView({ truth_settled: 3, truth_fair: 0, truth_unfair: 0 }), { settled: 3, votes: 0, fairPct: null });
+});
+
+test('прогнозы игроков: создатель с рейтингом, голосовать может только участник после итога', () => {
+  const view = (id, extra) => ({ id, status: 'resolved', refunded: false, myBet: { optionId: 1 }, ...extra });
+  const raw = [{ id: 1, creator_id: 5 }, { id: 2, creator_id: 9 }, { id: 3, creator_id: 5 }, { id: 4, creator_id: null }];
+  const creators = new Map([[5, { id: 5, username: 'boss', first_name: 'Б', photo_url: null, truth_settled: 2, truth_fair: 1, truth_unfair: 1 }],
+    [9, { id: 9, username: 'me', first_name: 'Я', photo_url: null }]]);
+  const out = withCreators(
+    [view(1), view(2), view(3, { refunded: true }), view(4)],
+    raw, creators, new Map([[1, true]]), 9,
+  );
+  assert.equal(out[0].creator.truth.fairPct, 50);
+  assert.equal(out[0].myVote, true);
+  assert.equal(out[0].canVote, false); // уже голосовал
+  assert.equal(out[1].isCreator, true);
+  assert.equal(out[1].canVote, false); // свой прогноз
+  assert.equal(out[2].canVote, false); // возврат — не голосуем
+  assert.equal(out[3].creator, undefined); // общее событие без создателя
 });

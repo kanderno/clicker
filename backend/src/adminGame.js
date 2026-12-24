@@ -34,6 +34,8 @@ export const SETTINGS = {
   auto_events_wait_hours: { def: 12, min: 1, max: 168 },
   auto_events_odds: { def: 1.9, min: 1.01, max: 10 },
   auto_events_news: { def: 1, min: 0, max: 1, int: true },
+  friend_bets_max_open: { def: 5, min: 1, max: 100, int: true },
+  friend_bets_settle_hours: { def: 72, min: 1, max: 720, int: true },
   community_min_level: { def: 3, min: 1, max: 1000, int: true },
   community_price: { def: 0, min: 0, max: 1e12, int: true },
   community_max_members: { def: 50, min: 2, max: 1000, int: true },

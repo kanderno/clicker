@@ -8,7 +8,7 @@ import rateLimit from '@fastify/rate-limit';
 import { config } from './config.js';
 import { supabase } from './db.js';
 import { validateInitData } from './telegram.js';
-import { listEventsWithOptions, toMyBetsView, toPlayerView } from './events.js';
+import { listEventsWithOptions, toMyBetsView, toPlayerView, withCreators } from './events.js';
 import { buildMinersView } from './miners.js';
 import { buildLeaderboard } from './leaderboard.js';
 import { SETTINGS, isImageUrl, settingsView, validateSettings } from './adminGame.js';
@@ -18,6 +18,7 @@ import {
 import { setupBot } from './botSetup.js';
 import { createAutoEvents } from './autoEvents.js';
 import { CLAN_ROUTES, registerClanRoutes } from './clans.js';
+import { FRIEND_BET_ROUTES, registerFriendBetRoutes, startSettleWatch } from './friendBets.js';
 import { ECO_BUCKET, ECO_MAX_BYTES, ECO_MIME, cleanEcoMedia, ecoFilePath, ecoReportView } from './eco.js';
 
 const app = Fastify({ logger: true, trustProxy: true });
@@ -67,6 +68,7 @@ app.decorate('requireEcoReviewer', async (req, reply) => {
 const BETS_ROUTES = [
   '/events', '/bet', '/bet/free', '/free-bets', '/bets/mine',
   '/admin/events', '/admin/events/:id', '/admin/events/:id/resolve', '/admin/events/:id/cancel',
+  ...FRIEND_BET_ROUTES,
 ];
 const TRANSFER_ROUTES = ['/users/search', '/transfer', '/transfers', '/transfers/unseen', '/transfers/seen'];
 const ECO_ROUTES = ['/eco', '/eco/upload', '/eco/reports', '/eco/review', '/eco/review/:id'];
@@ -897,46 +899,64 @@ app.post(
 // ---------- Предсказания (для игроков) ----------
 const BET_ERRORS = [
   'event_closed', 'event_not_found', 'bad_option', 'insufficient_funds',
-  'other_option', 'bad_amount', 'user_not_found', 'not_member', 'clan_free_bet',
+  'other_option', 'bad_amount', 'user_not_found', 'not_member', 'clan_free_bet', 'not_invited',
 ];
 
 // Ставки и пулы видны всем. Множитель только для отображения: итоговая выплата считается при закрытии.
 // Открытые и недавно закрытые события одним списком: самые новые сверху, старые и закрытые ниже.
 const CLOSED_EVENTS_SHOWN = 20;
-// Общие события (community = null) или события клана, с моими ставками. { events } или { error }.
-async function playerEvents(uid, community = null) {
+// События с моими ставками: общие (scope = {}), клана ({ community }) или с друзьями ({ ids }).
+// У прогнозов игроков добавляем создателя с рейтингом честности и мой голос. { events } или { error }.
+async function playerEvents(uid, scope = {}) {
   const [openRes, closedRes] = await Promise.all([
-    listEventsWithOptions(supabase, { statuses: ['open'], orderBy: 'id', ascending: false, community }),
+    listEventsWithOptions(supabase, { statuses: ['open'], orderBy: 'id', ascending: false, ...scope }),
     listEventsWithOptions(supabase, {
       statuses: ['resolved', 'cancelled'],
       orderBy: 'id',
       ascending: false,
       limit: CLOSED_EVENTS_SHOWN,
-      community,
+      ...scope,
     }),
   ]);
   const error = openRes.error || closedRes.error;
   if (error) return { error };
   const events = [...openRes.events, ...closedRes.events].sort((a, b) => b.id - a.id);
+  if (!events.length) return { events: [] };
+  const eventIds = events.map((e) => e.id);
+  const creatorIds = [...new Set(events.map((e) => e.creator_id).filter(Boolean))];
+
+  const [betsRes, creatorsRes, votesRes] = await Promise.all([
+    supabase.from('bets').select('event_id, option_id, amount, free_amount, payout')
+      .eq('user_id', uid).in('event_id', eventIds),
+    creatorIds.length
+      ? supabase.from('users').select('id, username, first_name, photo_url, truth_settled, truth_fair, truth_unfair')
+        .in('id', creatorIds)
+      : Promise.resolve({ data: [] }),
+    creatorIds.length
+      ? supabase.from('event_votes').select('event_id, fair').eq('user_id', uid).in('event_id', eventIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const failed = betsRes.error || creatorsRes.error || votesRes.error;
+  if (failed) return { error: failed };
 
   const mine = new Map();
-  if (events.length) {
-    const { data: bets, error: betsErr } = await supabase
-      .from('bets')
-      .select('event_id, option_id, amount, free_amount, payout')
-      .eq('user_id', uid)
-      .in('event_id', events.map((e) => e.id));
-    if (betsErr) return { error: betsErr };
-    for (const b of bets) {
-      mine.set(b.event_id, {
-        optionId: b.option_id,
-        amount: Number(b.amount),
-        freeAmount: Number(b.free_amount),
-        payout: b.payout === null ? null : Number(b.payout),
-      });
-    }
+  for (const b of betsRes.data) {
+    mine.set(b.event_id, {
+      optionId: b.option_id,
+      amount: Number(b.amount),
+      freeAmount: Number(b.free_amount),
+      payout: b.payout === null ? null : Number(b.payout),
+    });
   }
-  return { events: toPlayerView(events, mine) };
+  return {
+    events: withCreators(
+      toPlayerView(events, mine),
+      events,
+      new Map(creatorsRes.data.map((u) => [u.id, u])),
+      new Map(votesRes.data.map((v) => [v.event_id, v.fair])),
+      uid,
+    ),
+  };
 }
 
 // Числовые настройки с умолчаниями из SETTINGS: { values } или { error }.
@@ -948,6 +968,7 @@ async function loadNumSettings(keys) {
 }
 
 registerClanRoutes(app, { supabase, playerEvents, loadNumSettings });
+registerFriendBetRoutes(app, { supabase, playerEvents });
 
 app.get('/events', { preHandler: app.authenticate }, async (req, reply) => {
   const { events, error } = await playerEvents(req.user.uid);
@@ -1883,6 +1904,7 @@ try {
 // Автособытия: раз в 5 минут подводим итоги и выставляем новые (настройки — в админке, «Автособытия»).
 if (config.features.bets && !config.autoEvents.off) {
   createAutoEvents({ supabase, log: app.log, ...config.autoEvents }).start();
+  startSettleWatch({ supabase, log: app.log }); // прогнозы с друзьями без итога — возврат ставок
 }
 
 // Сменили BOT_TOKEN (другой бот) — у нового бота нет вебхука и кнопки «Играть».

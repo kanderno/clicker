@@ -322,7 +322,7 @@ export function registerClanRoutes(app, { supabase, playerEvents, loadNumSetting
   // ---------- прогнозы клана ----------
   app.get('/clan/events', { preHandler: memberOnly }, async (req, reply) => {
     const [{ events, error }, me] = await Promise.all([
-      playerEvents(req.user.uid, req.member.community_id),
+      playerEvents(req.user.uid, { community: req.member.community_id }),
       supabase.from('users').select('balance').eq('id', req.user.uid).single(),
     ]);
     if (error || me.error) return fail(req, reply, error || me.error, 'clan events failed');

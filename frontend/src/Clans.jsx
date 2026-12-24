@@ -335,7 +335,8 @@ function ClanBets({ active, balance, onBalance, isOwner }) {
               </div>
               <p className="mt-3 text-xs text-slate-500">
                 Ставки участников складываются в общий банк, угадавшие делят его пропорционально ставкам.
-                Итог подводишь ты после окончания приёма ставок.
+                Итог подводишь ты после окончания приёма ставок, а участники оценивают его честность.
+                Если на победивший вариант никто не ставил — всем возврат.
               </p>
               <div className="mt-3 flex gap-2">
                 <button type="button" disabled={busy || form.title.trim().length < 3} className={`${btnMain} flex-1`} onClick={create}>
@@ -350,7 +351,7 @@ function ClanBets({ active, balance, onBalance, isOwner }) {
         </div>
       )}
       {msg && <p className={`text-center text-sm ${msg.ok ? 'text-emerald-300' : 'text-red-400'}`}>{msg.text}</p>}
-      <Predictions clan active={active} balance={balance} onBalance={onBalance} reloadKey={reloadKey} />
+      <Predictions scope="clan" active={active} balance={balance} onBalance={onBalance} reloadKey={reloadKey} />
     </div>
   );
 }

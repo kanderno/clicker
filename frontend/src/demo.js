@@ -179,6 +179,17 @@ export async function mockRequest(path, options = {}) {
           { id: 2, name: 'Уральский цех', description: null, isPrivate: true, membersCount: 5 },
         ],
       };
+    case '/friend-bets':
+      if (options.method === 'POST') return { id: 9 };
+      return {
+        balance: s.balance, myTruth: { settled: 12, votes: 100, fairPct: 99 },
+        events: [{
+          id: 8, title: 'Bet X: кто первым дойдёт до лиги «Варщик»?', description: null, status: 'open', bettingOpen: true,
+          deadline: new Date(Date.now() + 36e5).toISOString(), totalPool: 1200, payoutMode: 'pool', winningOptionId: null, myBet: null,
+          creator: { id: 10, firstName: 'Даша', truth: { settled: 12, votes: 100, fairPct: 99 } }, isCreator: false, myVote: null, canVote: false,
+          options: [{ id: 81, title: 'Option 1', pool: 1000, multiplier: 1.2 }, { id: 82, title: 'Option 2', pool: 200, multiplier: 6 }],
+        }],
+      };
     case '/clan':
       if (!s.clan) return { clan: null };
       return {

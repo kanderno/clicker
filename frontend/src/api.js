@@ -179,3 +179,11 @@ export const sendClanMessage = (text) => request('/clan/messages', json('POST', 
 export const getClanEvents = () => request('/clan/events');
 export const createClanEvent = (payload) => request('/clan/events', json('POST', payload));
 export const resolveClanEvent = (id, optionId) => request(`/clan/events/${id}/resolve`, json('POST', { optionId }));
+
+// ---------- Прогнозы с друзьями ----------
+export const getFriendBets = () => request('/friend-bets');
+export const createFriendBet = (payload) => request('/friend-bets', json('POST', payload));
+export const searchFriends = (q) => request(`/friend-bets/search?q=${encodeURIComponent(q)}`);
+export const inviteToFriendBet = (id, userId) => request(`/friend-bets/${id}/invite`, json('POST', { userId }));
+export const resolveFriendBet = (id, optionId) => request(`/friend-bets/${id}/resolve`, json('POST', { optionId }));
+export const voteEvent = (id, fair) => request(`/events/${id}/vote`, json('POST', { fair }));

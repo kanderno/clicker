@@ -1,20 +1,23 @@
 // Загрузка событий с вариантами двумя простыми запросами.
 // Один запрос с вложением (event_options(...)) не работает: между events и event_options
 // две связи (event_id и winning_option_id), и PostgREST не знает, какую выбрать.
-// community: null — общие события (без клана), число — события этого клана.
+// Какие события: по умолчанию общие (без клана и без создателя-игрока),
+// community — события клана, ids — конкретные события (прогнозы с друзьями).
 export async function listEventsWithOptions(
   client,
-  { limit = 50, statuses = null, orderBy = 'created_at', ascending = false, community = null } = {},
+  { limit = 50, statuses = null, orderBy = 'created_at', ascending = false, community = null, ids = null } = {},
 ) {
   let q = client
     .from('events')
     .select(
-      'id, title, description, deadline, status, payout_mode, winning_option_id, refunded, created_at, resolved_at, auto_kind',
+      'id, title, description, deadline, status, payout_mode, winning_option_id, refunded, created_at, resolved_at, auto_kind, creator_id',
     )
     .order(orderBy, { ascending })
     .limit(limit);
   if (statuses) q = q.in('status', statuses);
-  q = community === null ? q.is('community_id', null) : q.eq('community_id', community);
+  if (ids) q = q.in('id', ids);
+  else if (community !== null) q = q.eq('community_id', community);
+  else q = q.is('community_id', null).is('creator_id', null);
 
   const { data: events, error } = await q;
   if (error) return { error };
@@ -66,6 +69,38 @@ export function toPlayerView(events, myBets, now = Date.now()) {
             ? Math.round((totalPool / Number(o.pool)) * 100) / 100
             : null,
       })),
+    };
+  });
+}
+
+// Рейтинг честности создателя: сколько прогнозов закрыл с итогом и доля голосов «честно» (null — голосов нет).
+export function truthView(u) {
+  const votes = Number(u?.truth_fair ?? 0) + Number(u?.truth_unfair ?? 0);
+  return {
+    settled: Number(u?.truth_settled ?? 0),
+    votes,
+    fairPct: votes ? Math.round((Number(u.truth_fair) / votes) * 100) : null,
+  };
+}
+
+// Прогнозы игроков (с друзьями и в кланах): создатель с рейтингом, мой голос и можно ли голосовать.
+// Голосуют только участники-не создатели и только после итога (не возврата).
+export function withCreators(views, rawEvents, creatorsById, myVotes, uid) {
+  const creatorOf = new Map(rawEvents.map((e) => [e.id, e.creator_id ?? null]));
+  return views.map((v) => {
+    const creatorId = creatorOf.get(v.id);
+    if (!creatorId) return v;
+    const u = creatorsById.get(creatorId);
+    const isCreator = creatorId === uid;
+    const myVote = myVotes.has(v.id) ? myVotes.get(v.id) : null;
+    return {
+      ...v,
+      creator: u
+        ? { id: u.id, username: u.username, firstName: u.first_name, photoUrl: u.photo_url, truth: truthView(u) }
+        : null,
+      isCreator,
+      myVote,
+      canVote: v.status === 'resolved' && !v.refunded && !isCreator && Boolean(v.myBet) && myVote === null,
     };
   });
 }
