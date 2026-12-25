@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cancelClanRequest, createClan, createClanEvent, decideClanRequest, getClanMessages, getClans, getMyClan,
-  inviteToClan, joinClan, kickFromClan, leaveClan, searchClanCandidates, sendClanMessage,
+  inviteToClan, joinClan, kickFromClan, transferClan, leaveClan, searchClanCandidates, sendClanMessage,
 } from './api.js';
 import Avatar, { displayName } from './Avatar.jsx';
 import Predictions from './Predictions.jsx';
@@ -22,6 +22,7 @@ const ERRORS = {
   not_member: 'Ты не состоишь в этом клане',
   has_open_events: 'Сначала подведи итог или отмени открытые прогнозы клана',
   not_owner: 'Это может только глава клана',
+  cannot_transfer_self: 'Ты и так глава клана',
   request_not_found: 'Заявка уже обработана',
   user_not_found: 'Игрок не найден',
   bad_text: 'Пустое сообщение',
@@ -365,7 +366,7 @@ function Members({ data, reload, onLeft }) {
   const [msg, setMsg] = useState(null);
   const [q, setQ] = useState('');
   const [found, setFound] = useState([]);
-  const [confirm, setConfirm] = useState(null); // { kind: 'kick' | 'leave', user? }
+  const [confirm, setConfirm] = useState(null); // { kind: 'kick' | 'transfer' | 'leave', user? }
   const isOwner = data.role === 'owner';
 
   useEffect(() => {
@@ -442,15 +443,31 @@ function Members({ data, reload, onLeft }) {
 
       <div className={card}>
         <p className="font-semibold">Участники · {data.members.length}</p>
+        {isOwner && (
+          <p className="mt-1 text-xs text-slate-400">
+            {confirm?.kind === 'transfer'
+              ? `Передать главенство: ${displayName(confirm.user)}? Ты останешься в клане обычным участником, а открытые прогнозы клана перейдут новому главе.`
+              : '👑 — передать главенство участнику'}
+          </p>
+        )}
         <div className="mt-2 space-y-2">
           {data.members.map((m) => (
             <PlayerRow key={m.user?.id} user={m.user} note={m.role === 'owner' ? '👑 глава клана' : m.isMe ? 'это ты' : null}>
               {isOwner && !m.isMe && (
-                confirm?.kind === 'kick' && confirm.user.id === m.user.id ? (
+                confirm?.user?.id === m.user.id && confirm.kind === 'kick' ? (
                   <button type="button" disabled={busy} className="rounded-lg bg-red-500/80 px-3 py-1.5 text-sm font-semibold text-white"
                     onClick={() => act(() => kickFromClan(m.user.id), `${displayName(m.user)} исключён`)}>Точно?</button>
+                ) : confirm?.user?.id === m.user.id && confirm.kind === 'transfer' ? (
+                  <>
+                    <button type="button" disabled={busy} className="rounded-lg bg-yellow-400 px-3 py-1.5 text-sm font-semibold text-slate-950"
+                      onClick={() => act(() => transferClan(m.user.id), `👑 ${displayName(m.user)} теперь глава клана`)}>Да, передать</button>
+                    <button type="button" className={btnSoft} onClick={() => setConfirm(null)}>✕</button>
+                  </>
                 ) : (
-                  <button type="button" className={btnSoft} onClick={() => setConfirm({ kind: 'kick', user: m.user })}>Исключить</button>
+                  <>
+                    <button type="button" className={btnSoft} title="Сделать главой" onClick={() => setConfirm({ kind: 'transfer', user: m.user })}>👑</button>
+                    <button type="button" className={btnSoft} onClick={() => setConfirm({ kind: 'kick', user: m.user })}>Исключить</button>
+                  </>
                 )
               )}
             </PlayerRow>

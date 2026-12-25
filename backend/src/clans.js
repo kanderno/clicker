@@ -4,7 +4,7 @@
 
 export const CLAN_ROUTES = [
   '/clans', '/clans/:id/join', '/clans/:id/cancel',
-  '/clan', '/clan/leave', '/clan/requests/:userId', '/clan/invite', '/clan/kick', '/clan/search',
+  '/clan', '/clan/leave', '/clan/requests/:userId', '/clan/invite', '/clan/kick', '/clan/transfer', '/clan/search',
   '/clan/messages', '/clan/events', '/clan/events/:id/resolve',
 ];
 
@@ -15,7 +15,7 @@ const MESSAGES_SHOWN = 50;
 const CLAN_ERRORS = [
   'bad_name', 'bad_description', 'level_too_low', 'already_member', 'name_taken', 'insufficient_funds',
   'community_not_found', 'community_full', 'not_member', 'has_open_events', 'not_owner', 'request_not_found',
-  'user_not_found', 'cannot_kick_self', 'bad_text', 'too_many_events', 'event_not_found', 'event_not_finished',
+  'user_not_found', 'cannot_kick_self', 'cannot_transfer_self', 'bad_text', 'too_many_events', 'event_not_found', 'event_not_finished',
   'bad_title', 'bad_options', 'bad_deadline', 'bad_option',
 ];
 
@@ -256,6 +256,17 @@ export function registerClanRoutes(app, { supabase, playerEvents, loadNumSetting
     { preHandler: app.authenticate, config: actionLimit, schema: { body: userIdBody } },
     async (req, reply) => {
       const r = await rpc(req, reply, 'community_kick', { p_owner: req.user.uid, p_target: req.body.userId });
+      if (r.failed) return reply;
+      return { ok: true };
+    },
+  );
+
+  // Передать главенство другому участнику: сам остаёшься в клане обычным участником.
+  app.post(
+    '/clan/transfer',
+    { preHandler: app.authenticate, config: actionLimit, schema: { body: userIdBody } },
+    async (req, reply) => {
+      const r = await rpc(req, reply, 'community_transfer', { p_owner: req.user.uid, p_target: req.body.userId });
       if (r.failed) return reply;
       return { ok: true };
     },

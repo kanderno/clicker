@@ -173,6 +173,7 @@ export const leaveClan = () => request('/clan/leave', { method: 'POST' });
 export const decideClanRequest = (userId, accept) => request(`/clan/requests/${userId}`, json('POST', { accept }));
 export const inviteToClan = (userId) => request('/clan/invite', json('POST', { userId }));
 export const kickFromClan = (userId) => request('/clan/kick', json('POST', { userId }));
+export const transferClan = (userId) => request('/clan/transfer', json('POST', { userId }));
 export const searchClanCandidates = (q) => request(`/clan/search?q=${encodeURIComponent(q)}`);
 export const getClanMessages = (after = 0) => request(`/clan/messages${after ? `?after=${after}` : ''}`);
 export const sendClanMessage = (text) => request('/clan/messages', json('POST', { text }));
