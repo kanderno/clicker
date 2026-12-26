@@ -4,12 +4,15 @@
 //  * 'news'  — реальное событие (спорт, новости) с поиском свежей информации. Если поиск недоступен,
 //    вместо него выставляется событие по курсу. Итог проверяется так же, через поиск; если за
 //    AUTO_GIVE_UP_HOURS понять итог не удалось — событие отменяется и ставки возвращаются.
+//  * 'absurd' — шуточный вопрос с честным условием по заголовкам новостей или погоде (absurdEvents.js).
+//    Их доля среди новых событий — auto_events_absurd, %.
 // Выплаты делает та же admin_resolve_event, что и у админа (ledger, уведомления).
 import { SETTINGS } from './adminGame.js';
+import { createAbsurd } from './absurdEvents.js';
 
 export const AUTO_KEYS = [
   'auto_events_on', 'auto_events_open', 'auto_events_every_hours',
-  'auto_events_bet_hours', 'auto_events_wait_hours', 'auto_events_odds', 'auto_events_news',
+  'auto_events_bet_hours', 'auto_events_wait_hours', 'auto_events_odds', 'auto_events_news', 'auto_events_absurd',
 ];
 const AUTO_GIVE_UP_HOURS = 48;
 const HOUR = 3600_000;
@@ -120,6 +123,14 @@ export function createAutoEvents({
     return extractJson(text);
   }
 
+  async function getText(url) {
+    const res = await fetchImpl(url, { headers: { 'User-Agent': 'Mozilla/5.0 (pelmen-market)' }, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`http_${res.status}`);
+    return res.text();
+  }
+
+  const absurd = createAbsurd({ getText, getJson, ask, formatTime: (ms) => formatTime(ms, timeZone) });
+
   async function price(symbol, atMs = null) {
     const base = 'https://data-api.binance.vision/api/v3';
     if (atMs === null) {
@@ -183,6 +194,15 @@ export function createAutoEvents({
     });
   }
 
+  async function createAbsurdEvent(s, recent) {
+    const deadline = now() + s.auto_events_bet_hours * HOUR;
+    const measureAt = Math.ceil((deadline + s.auto_events_wait_hours * HOUR) / HOUR) * HOUR;
+    const { chance, ...ev } = await absurd.make({ deadline, measureAt, recent });
+    // Коэффициент из настройки — для шансов 50/50, иначе пересчитываем с той же маржой.
+    const odds = [chance, 1 - chance].map((p) => Math.round(clamp(s.auto_events_odds / 2 / p, 1.01, 10) * 100) / 100);
+    return insertEvent({ ...ev, deadline, options: ['Да', 'Нет'], odds, kind: 'absurd' });
+  }
+
   async function createNewsEvent(openTitles) {
     const t = now();
     const raw = await ask(
@@ -209,11 +229,18 @@ export function createAutoEvents({
     if (error) throw error;
     if (open.length >= s.auto_events_open) return null;
     const { data: last, error: lastErr } = await supabase
-      .from('events').select('created_at').not('auto_kind', 'is', null)
-      .order('created_at', { ascending: false }).limit(1);
+      .from('events').select('title, created_at').not('auto_kind', 'is', null)
+      .order('created_at', { ascending: false }).limit(12); // последние вопросы не повторяем
     if (lastErr) throw lastErr;
     if (last.length && now() - Date.parse(last[0].created_at) < s.auto_events_every_hours * HOUR) return null;
 
+    if (Math.random() * 100 < s.auto_events_absurd) {
+      try {
+        return await createAbsurdEvent(s, last.map((e) => e.title));
+      } catch (err) {
+        log.warn({ err: err.message }, 'auto absurd event failed, falling back');
+      }
+    }
     if (s.auto_events_news && apiKey) {
       try {
         return await createNewsEvent(open.map((e) => e.title));
@@ -234,7 +261,7 @@ export function createAutoEvents({
   async function resolveOne(ev, options) {
     const t = now();
     const d = ev.auto_data ?? {};
-    const dueAt = Date.parse(ev.auto_kind === 'price' ? d.measure_at : d.resolve_after);
+    const dueAt = Date.parse(ev.auto_kind === 'news' ? d.resolve_after : d.measure_at);
     if (!Number.isFinite(dueAt)) return settle(ev, null);
     if (t < dueAt) return;
 
@@ -243,6 +270,9 @@ export function createAutoEvents({
       if (ev.auto_kind === 'price') {
         const p = await price(d.symbol, dueAt);
         if (p !== null) winner = options[p > Number(d.threshold) ? 0 : 1];
+      } else if (ev.auto_kind === 'absurd') {
+        const yes = await absurd.check(d);
+        if (yes !== null) winner = options[yes ? 0 : 1];
       } else {
         const r = await ask(
           `Сегодня ${new Date(t).toISOString()}. Событие: «${ev.title}». ${ev.description ?? ''} ` +

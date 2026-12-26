@@ -6,7 +6,8 @@ const HOUR = 3600_000;
 const T0 = Date.parse('2026-12-17T12:00:00Z');
 
 // Подделка Supabase: таблицы в памяти, фильтры eq/in/not-null/gt/lte, update/delete и два RPC.
-function fakeDb(settings = {}) {
+function fakeDb(custom = {}) {
+  const settings = { auto_events_absurd: 0, ...custom }; // абсурдные события проверяются отдельно
   const db = {
     settings: Object.entries(settings).map(([key, value]) => ({ key, value })),
     events: [],
@@ -198,4 +199,32 @@ test('событие из новостей без итога: попытки к�
   await auto.tick();
   assert.equal(db.events[0].status, 'cancelled');
   assert.equal(db.rpcCalls.at(-1).args.p_option, null);
+});
+
+test('абсурдное событие: создаётся по погоде, итог подводится сам, при недоступных данных — курс', async () => {
+  clock.t = T0;
+  let temp = -20.2;
+  const fetchImpl = async (url) => {
+    if (url.includes('lenta.ru')) return { ok: false, status: 503 };
+    if (url.includes('open-meteo')) return json({ hourly: { temperature_2m: [temp] } });
+    throw new Error(`unexpected ${url}`);
+  };
+  const { db, client } = fakeDb({ auto_events_absurd: 100, auto_events_open: 1 });
+  const auto = createAutoEvents({ supabase: client, log, fetchImpl, now: () => clock.t });
+  await auto.tick();
+  const ev = db.events[0];
+  assert.equal(ev.auto_kind, 'absurd');
+  assert.equal(ev.auto_data.below, -20);
+  assert.match(ev.description, /холоднее −20°/);
+  assert.deepEqual(db.rpcCalls[0].args.p_odds, [1.9, 1.9]);
+
+  temp = -20; // ровно на пороге — «Нет»
+  clock.t = Date.parse(ev.auto_data.measure_at) + 60_000;
+  await auto.tick();
+  assert.equal(ev.winning_option_id, db.event_options.find((o) => o.event_id === ev.id && o.title === 'Нет').id);
+
+  const down = fakeDb({ auto_events_absurd: 100 });
+  const priceOnly = async (url) => (url.includes('/ticker/price') ? json({ price: '100' }) : { ok: false, status: 503, json: async () => null });
+  await createAutoEvents({ supabase: down.client, log, fetchImpl: priceOnly, now: () => clock.t }).tick();
+  assert.equal(down.db.events[0].auto_kind, 'price');
 });
