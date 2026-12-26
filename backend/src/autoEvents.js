@@ -20,7 +20,6 @@ const HOUR = 3600_000;
 export const COINS = [
   { symbol: 'BTCUSDT', name: 'Bitcoin' },
   { symbol: 'ETHUSDT', name: 'Ethereum' },
-  { symbol: 'TONUSDT', name: 'Toncoin' },
   { symbol: 'SOLUSDT', name: 'Solana' },
   { symbol: 'BNBUSDT', name: 'BNB' },
   { symbol: 'XRPUSDT', name: 'XRP' },
