@@ -188,3 +188,10 @@ export const searchFriends = (q) => request(`/friend-bets/search?q=${encodeURICo
 export const inviteToFriendBet = (id, userId) => request(`/friend-bets/${id}/invite`, json('POST', { userId }));
 export const resolveFriendBet = (id, optionId) => request(`/friend-bets/${id}/resolve`, json('POST', { optionId }));
 export const voteEvent = (id, fair) => request(`/events/${id}/vote`, json('POST', { fair }));
+
+// ---------- Пельменный сезон (пропуск) ----------
+export const getPass = () => request('/pass');
+export const finishPassOrder = (kind) => request(`/pass/orders/${kind}/done`, { method: 'POST' });
+export const claimPass = (level, lane, pick) => request('/pass/claim', json('POST', { level, lane, ...(pick ? { pick } : {}) }));
+export const claimPassAll = () => request('/pass/claim-all', { method: 'POST' });
+export const buyPass = () => request('/pass/buy', { method: 'POST' });

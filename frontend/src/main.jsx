@@ -5,6 +5,7 @@ import App from './App.jsx';
 import './index.css';
 import './pelmen.css';
 import './fx.css';
+import './pass.css';
 
 WebApp.ready();
 WebApp.expand();

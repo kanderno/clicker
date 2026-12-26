@@ -52,11 +52,72 @@ const tapCost = () => 2000 * 2 ** (s.tapLevel - 1);
 const fail = (code) => { const e = new Error(code); e.status = 400; throw e; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Пропуск: те же правила, что в backend/sql/027_pass.sql, только в памяти.
+const PASS_REWARDS = [
+  [{ coins: 500 }, { coins: 1500 }], [{ spins: 1 }, { spins: 2 }], [{ coins: 700 }, { steals: 1 }],
+  [{ boost: 15 }, { coins: 2000 }], [{ lucky: 1 }, { boost: 60 }], [{ coins: 800 }, { spins: 2 }],
+  [{ steals: 1 }, { coins: 2500 }], [{ coins: 1000 }, { vip: 24 }], [{ spins: 1 }, { steals: 2 }],
+  [{ lucky: 2 }, { coins: 3000 }], [{ coins: 1200 }, { boost: 60 }], [{ lucky: 6 }, { coins: 15000, vip: 168 }],
+].map(([free, premium], i) => ({ level: i + 1, free, premium }));
+const pass = {
+  season: { id: 1, name: 'Зимняя варка', endsAt: new Date(Date.now() + 12.3 * 864e5).toISOString() },
+  xp: 660, levelXp: 120, maxLevel: PASS_REWARDS.length, premium: false, price: 25000, bonusXp: 20, rewards: PASS_REWARDS,
+  claims: [1, 2, 3].map((level) => ({ level, lane: 'free', reward: PASS_REWARDS[level - 1].free })),
+  orders: [
+    { kind: 'tap', target: 2400, progress: 2400, xp: 60, done: false },
+    { kind: 'bank', target: 1200, progress: 500, xp: 40, done: false },
+    { kind: 'spin', target: 1, progress: 1, xp: 40, done: true },
+  ],
+  ordersResetAt: new Date(Date.now() + 5.4 * 36e5).toISOString(),
+};
+function mockPass(route, body) {
+  const level = () => Math.min(Math.floor(pass.xp / pass.levelXp), pass.maxLevel);
+  const has = (l, lane) => pass.claims.some((c) => c.level === l && c.lane === lane);
+  const take = (l, lane, reward) => {
+    pass.claims = [...pass.claims, { level: l, lane, reward }];
+    s.balance += reward.coins ?? 0;
+  };
+  if (route === '/pass') return { pass: { ...pass, level: level() } };
+  if (route === '/pass/buy') {
+    if (s.balance < pass.price) fail('insufficient_funds');
+    s.balance -= pass.price;
+    pass.premium = true;
+    return { balance: s.balance };
+  }
+  if (route === '/pass/claim') {
+    const { lucky, ...plain } = pass.rewards[body.level - 1][body.lane];
+    const plate = lucky && [
+      { filling: 'coin', coins: 1500 * lucky }, { filling: 'bay', spins: 1 + lucky }, { filling: 'pepper', boost: 30 + 15 * lucky },
+    ].sort(() => Math.random() - 0.5);
+    const reward = plate ? plate[body.pick - 1] : plain;
+    take(body.level, body.lane, reward);
+    return { reward, plate: plate ?? null, balance: s.balance };
+  }
+  if (route === '/pass/claim-all') {
+    const sum = {};
+    let count = 0;
+    for (const r of pass.rewards.slice(0, level())) {
+      for (const lane of pass.premium ? ['free', 'premium'] : ['free']) {
+        if (r[lane].lucky || has(r.level, lane)) continue;
+        take(r.level, lane, r[lane]);
+        count += 1;
+        for (const [k, v] of Object.entries(r[lane])) sum[k] = (sum[k] ?? 0) + v;
+      }
+    }
+    return { reward: sum, count, balance: s.balance };
+  }
+  const o = pass.orders.find((x) => route === `/pass/orders/${x.kind}/done`);
+  pass.orders = pass.orders.map((x) => (x === o ? { ...x, done: true } : x));
+  pass.xp += o.xp;
+  return { xp: o.xp, allDone: pass.orders.every((x) => x.done) };
+}
+
 export async function mockRequest(path, options = {}) {
   await wait(120);
   const body = options.body && typeof options.body === 'string' ? JSON.parse(options.body) : {};
   const route = path.split('?')[0];
 
+  if (route.startsWith('/pass')) return mockPass(route, body);
   switch (route) {
     case '/auth':
       return { token: 'demo', user: { id: 1, firstName: 'Пельменщик', username: 'demo', balance: s.balance }, isAdmin: false };

@@ -18,6 +18,7 @@ import {
 import { setupBot } from './botSetup.js';
 import { createAutoEvents } from './autoEvents.js';
 import { CLAN_ROUTES, registerClanRoutes } from './clans.js';
+import { PASS_ROUTES, registerPassRoutes } from './pass.js';
 import { FRIEND_BET_ROUTES, registerFriendBetRoutes, startSettleWatch } from './friendBets.js';
 import { ECO_BUCKET, ECO_MAX_BYTES, ECO_MIME, cleanEcoMedia, ecoFilePath, ecoReportView } from './eco.js';
 
@@ -77,6 +78,7 @@ const disabledRoutes = new Set([
   ...(config.features.transfers ? [] : TRANSFER_ROUTES),
   ...(config.features.eco ? [] : ECO_ROUTES),
   ...(config.features.clans ? [] : CLAN_ROUTES),
+  ...(config.features.pass ? [] : PASS_ROUTES),
 ]);
 app.addHook('onRequest', async (req, reply) => {
   if (disabledRoutes.has(req.routeOptions.url)) return reply.code(404).send({ error: 'feature_disabled' });
@@ -969,6 +971,7 @@ async function loadNumSettings(keys) {
 
 registerClanRoutes(app, { supabase, playerEvents, loadNumSettings });
 registerFriendBetRoutes(app, { supabase, playerEvents });
+registerPassRoutes(app, { supabase, betsOn: config.features.bets });
 
 app.get('/events', { preHandler: app.authenticate }, async (req, reply) => {
   const { events, error } = await playerEvents(req.user.uid);

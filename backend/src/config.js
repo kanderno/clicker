@@ -36,6 +36,7 @@ export const config = {
     transfers: process.env.FEATURE_TRANSFERS !== '0',
     eco: process.env.FEATURE_ECO === '1',
     clans: process.env.FEATURE_CLANS !== '0',
+    pass: process.env.FEATURE_PASS !== '0',
   },
   // Автособытия для прогнозов: ключ сервиса текстов (без него — только события по курсу монет с шаблонным текстом),
   // модель и часовой пояс, в котором пишется время замера.

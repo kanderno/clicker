@@ -8,6 +8,8 @@ import Avatar, { displayName } from './Avatar.jsx';
 import Leaderboard, { MaskIcon } from './Leaderboard.jsx';
 import Streak, { rewardParts } from './Streak.jsx';
 import Friends from './Friends.jsx';
+import Pass from './Pass.jsx';
+import { FEATURES } from './features.js';
 import Sheet from './Sheet.jsx';
 import pelmenImg from './media/pelmen-hero.png';
 
@@ -361,6 +363,10 @@ const Game = forwardRef(function Game({ user, active, balance, onBalance, onGift
             <span className="upgrade-tap-price"><Coin className="upgrade-coin" />{fmt(tap.upgradeCost)}</span>
           )}
         </button>
+      )}
+
+      {FEATURES.pass && (
+        <Pass active={active} balance={shown} refreshKey={lbKey} flush={flush} onBalance={onBalance} onReward={loadState} />
       )}
 
       <Streak streak={state?.streak} busy={busy} onClaim={doClaim} />

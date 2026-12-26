@@ -1,6 +1,6 @@
 /* Анимации «для настроения» (Fx.jsx). При «уменьшить движение» в системе — без движения. */
 
-.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 120; overflow: hidden; }
 .fx-confetti { position: absolute; width: 8px; height: 12px; border-radius: 2px; will-change: transform, opacity; }
 .fx-coin {
   position: absolute; width: 16px; height: 16px; border-radius: 50%;

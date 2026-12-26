@@ -6,4 +6,5 @@ export const FEATURES = {
   transfers: true,
   eco: false,
   clans: true, // кланы: выключить — clans: false здесь И FEATURE_CLANS=0 на сервере
+  pass: true, // «Пельменный сезон»: выключить — pass: false здесь И FEATURE_PASS=0 на сервере
 };

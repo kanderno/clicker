@@ -1,0 +1,143 @@
+/* «Пельменный сезон» (Pass.jsx): карточка на главном экране, чеки-заказы, дорожка пельменей. */
+.pass-muted { color: var(--muted); }
+.pass-coin { display: inline-block; width: 16px; height: 16px; flex: none; }
+
+/* ---------- кастрюля с уровнем ---------- */
+.pass-pot { position: relative; display: block; width: 52px; height: 48px; flex: none; padding-top: 12px; }
+.pass-pot-body {
+  position: relative; display: grid; place-items: center; height: 36px; overflow: hidden;
+  border: 2px solid #ffb0a0; border-top-width: 4px; border-radius: 4px 4px 13px 13px; background: #7d1f1a;
+}
+.pass-pot-water { position: absolute; inset: auto 0 0; height: calc(var(--fill) * 100%); background: #e2472f; transition: height .6s; }
+.pass-pot b { position: relative; color: #fff; font: 700 15px/1 Unbounded, Manrope, sans-serif; }
+.pass-pot > i { position: absolute; top: 0; left: 28%; width: 5px; height: 10px; border-radius: 5px; background: var(--ink-soft); opacity: .45; }
+.pass-pot > i:nth-child(2) { left: 46%; }
+.pass-pot > i:nth-child(3) { left: 64%; }
+
+/* ---------- карточка на главном ---------- */
+.pass-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; text-align: left; cursor: pointer;
+  border: 1px solid rgba(226, 71, 47, .55); border-radius: 18px; color: var(--ink);
+  background: linear-gradient(100deg, rgba(226, 71, 47, .30), rgba(226, 71, 47, .06) 70%), var(--surface-2);
+}
+.pass-card:active { transform: translateY(1px); }
+.pass-card-text { flex: 1; min-width: 0; }
+.pass-card-text b, .pass-card-text small { display: block; }
+.pass-card-text b { font: 700 15px/1.2 Unbounded, Manrope, sans-serif; }
+.pass-card-text small { margin-top: 4px; color: var(--ink-soft); font-size: 12px; }
+.pass-card-dot { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; background: #e2472f; color: #fff; font-size: 13px; font-weight: 800; }
+
+/* ---------- экран ---------- */
+.pass-screen { position: fixed; inset: 0; z-index: 40; background: var(--bg); color: var(--ink); }
+.pass-scroll { height: 100%; max-width: 480px; margin: 0 auto; padding: 16px 14px calc(92px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.pass-head { position: relative; display: flex; align-items: center; gap: 16px; padding-right: 44px; font-size: 14px; line-height: 1.5; }
+.pass-head h1 { margin: 0 0 3px; font: 700 20px/1.15 Unbounded, Manrope, sans-serif; }
+.pass-head p { margin: 0; }
+.pass-head .pass-pot { zoom: 1.45; }
+.pass-close { position: absolute; top: -4px; right: -2px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--ink); font-size: 17px; cursor: pointer; }
+.pass-scroll h2 { margin: 0; font-size: 14px; font-weight: 800; }
+
+/* чеки на планке, как на кухне */
+.pass-orders { margin-top: 22px; }
+.pass-orders > .pass-muted { margin: 10px 0 0; font-size: 12px; }
+.pass-rail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 7px; border-top: 7px solid #8d9aa9; }
+.ticket {
+  position: relative; display: flex; flex-direction: column; margin-top: -7px; padding: 14px 9px 18px; background: #fffaf0; color: #35260f;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), 91.7% 100%, 83.3% calc(100% - 6px), 75% 100%, 66.7% calc(100% - 6px), 58.3% 100%, 50% calc(100% - 6px), 41.7% 100%, 33.3% calc(100% - 6px), 25% 100%, 16.7% calc(100% - 6px), 8.3% 100%, 0 calc(100% - 6px));
+}
+.ticket p { margin: 0; }
+.ticket-who { font-size: 11px; color: #7b6540; }
+.ticket-what { flex: 1; margin: 4px 0 8px !important; font-size: 13.5px; font-weight: 800; line-height: 1.2; }
+.ticket-xp { margin-bottom: 8px !important; font-size: 12px; font-weight: 700; color: #b8341f; }
+.ticket button, .ticket-bar, .ticket-stamp { display: grid; place-items: center; min-height: 40px; font-size: 12px; font-weight: 800; text-align: center; }
+.ticket button { border: 0; border-radius: 10px; background: #c93a22; color: #fff; font-size: 14px; cursor: pointer; }
+.ticket button:active { background: #a92d18; }
+.ticket-bar { border-radius: 10px; font-size: 11px; background: linear-gradient(90deg, #ffd98a calc(var(--p) * 100%), #efe3c9 0); }
+.ticket-stamp { border: 2px solid #1c7f4d; border-radius: 8px; color: #1c7f4d; transform: rotate(-5deg); }
+.ticket.is-done .ticket-what, .ticket.is-done .ticket-who, .ticket.is-done .ticket-xp { opacity: .55; }
+
+/* сметана */
+.pass-cream {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 20px; padding: 14px 16px 26px;
+  border: 0; border-radius: 20px 20px 0 0; background: #fffdf6; color: #3a2b12; text-align: left; cursor: pointer;
+  -webkit-mask: radial-gradient(circle at 50% 0, #000 14px, transparent 14.5px) 0 100% / 32px 15px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 14px) no-repeat;
+  mask: radial-gradient(circle at 50% 0, #000 14px, transparent 14.5px) 0 100% / 32px 15px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 14px) no-repeat;
+}
+.pass-cream b, .pass-cream small { display: block; }
+.pass-cream b { font: 700 15px/1.2 Unbounded, Manrope, sans-serif; }
+.pass-cream small { margin-top: 4px; font-size: 12px; color: #6d5a37; }
+.pass-cream-price { display: flex; align-items: center; gap: 5px; font-size: 16px; font-weight: 800; white-space: nowrap; }
+
+/* ---------- дорожка ---------- */
+.pass-lanes { display: flex; justify-content: space-between; margin: 20px 0 10px; }
+.pass-path { margin: 0; padding: 0; list-style: none; }
+.pass-step { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 82px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 84px; }
+.pass-step.is-lucky { grid-template-columns: minmax(0, 1fr) 116px minmax(0, 1fr); min-height: 104px; }
+.pass-step::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: var(--line); }
+.pass-step.is-cooked::before { background: #e2472f; }
+.pass-step:first-child::before { top: 50%; }
+.pass-step:last-child::before { bottom: 50%; }
+.pass-node { position: relative; display: block; }
+.pass-node img { position: relative; display: block; width: 100%; }
+.pass-node b {
+  position: absolute; left: 50%; bottom: -9px; min-width: 26px; padding: 3px 7px; transform: translateX(-50%); border-radius: 12px;
+  background: var(--surface-3); border: 1px solid var(--line); font-size: 13px; line-height: 1.2; text-align: center;
+}
+.is-cooked .pass-node b { background: #c93a22; border-color: #c93a22; color: #fff; }
+.pass-step:not(.is-cooked) .pass-node img { filter: grayscale(.85) brightness(.72); }
+:root[data-theme="light"] .pass-step:not(.is-cooked) .pass-node img { filter: grayscale(.8) opacity(.6); }
+.pass-step.is-next .pass-node b { background: var(--gold); border-color: var(--gold); color: #201503; }
+.is-lucky .pass-node > img { width: 68px; margin: 0 auto; }
+.is-lucky .pass-node .side { position: absolute; top: -13px; width: 54px; }
+.is-lucky .pass-node .side.l { left: 0; }
+.is-lucky .pass-node .side.r { right: 0; }
+
+.pass-reward {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%; min-height: 64px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: var(--ink-soft); font-size: 13px; font-weight: 700; text-align: left; line-height: 1.2;
+}
+.pass-reward.is-premium { border-radius: 14px 14px 22px 22px; }
+.pass-reward-part { display: flex; align-items: center; gap: 5px; }
+.pass-reward-part i { display: grid; place-items: center; flex: none; width: 18px; font-style: normal; }
+.pass-reward-part svg { width: 17px; height: 17px; }
+.pass-reward small { font-size: 12px; font-weight: 700; }
+.pass-reward.is-got { opacity: .6; }
+.pass-reward.is-got small { color: var(--green); }
+.pass-reward.is-ready { border-color: var(--gold); background: var(--gold); color: #201503; cursor: pointer; }
+.pass-reward.is-ready.is-premium { border-color: #fffdf6; background: #fffdf6; color: #3a2b12; }
+:root[data-theme="light"] .pass-reward.is-ready.is-premium { border-color: #c93a22; }
+.pass-reward.is-ready:active { transform: scale(.97); }
+.pass-foot { margin: 22px 0 0; font-size: 13px; line-height: 1.45; text-align: center; }
+
+.pass-main, .pass-all { min-height: 52px; border: 0; border-radius: 16px; background: var(--gold); color: #201503; font: 700 15px/1.2 Unbounded, Manrope, sans-serif; cursor: pointer; }
+.pass-main { width: 100%; margin-top: 18px; }
+.pass-main:disabled { background: var(--surface-3); color: var(--muted); cursor: default; }
+.pass-quiet { width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
+.pass-bottom { position: absolute; inset: auto 0 0; padding: 26px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 24px); pointer-events: none; }
+.pass-all { display: block; width: 100%; max-width: 452px; margin: 0 auto; pointer-events: auto; }
+.pass-toast { z-index: 2; }
+
+/* ---------- счастливый пельмень ---------- */
+.lucky-plate { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 18px; padding: 22px 12px; border-radius: 90px; background: #f4f7fb; box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 8px #3f6bd0; }
+.lucky { position: relative; min-height: 84px; padding: 0; border: 0; background: none; cursor: pointer; }
+.lucky img { display: block; width: 100%; transition: transform .35s, opacity .35s; }
+.lucky:active img { transform: scale(.92); }
+.lucky.is-open img { opacity: .22; transform: scale(.9); }
+.lucky-filling { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #2b3550; }
+.lucky-filling b { font-size: 30px; line-height: 1; }
+.lucky-filling small { margin-top: 5px; font-size: 12px; font-weight: 700; line-height: 1.15; }
+.lucky.is-open:not(.is-mine) .lucky-filling { opacity: .55; }
+.lucky.is-mine .lucky-filling b { font-size: 42px; }
+.lucky-coin { display: block; width: 1em; height: 1em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pass-pot > i { animation: pass-steam 2.2s ease-in-out infinite; }
+  .pass-pot > i:nth-child(2) { animation-delay: .5s; }
+  .pass-pot > i:nth-child(3) { animation-delay: 1s; }
+  @keyframes pass-steam { 0% { transform: translateY(5px); opacity: 0; } 50% { opacity: .5; } 100% { transform: translateY(-5px); opacity: 0; } }
+  .pass-screen { animation: pass-in .28s cubic-bezier(.2, .8, .3, 1); }
+  @keyframes pass-in { from { transform: translateY(24px); opacity: 0; } }
+  .lucky.is-mine:not(.is-open) img { animation: lucky-wait .4s ease-in-out infinite alternate; }
+  @keyframes lucky-wait { to { transform: rotate(6deg) scale(1.06); } }
+  .lucky.is-mine .lucky-filling b { animation: fx-pop .4s cubic-bezier(.2, 1.6, .4, 1) both; }
+}
